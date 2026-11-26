@@ -1,3 +1,6 @@
 ---
 - name: The admin user
   ansible.builtin.import_tasks: admin.yml
+
+- name: SSH
+  ansible.builtin.import_tasks: ssh.yml

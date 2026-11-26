@@ -53,7 +53,8 @@ files, M three to five.
   - Size: M · Depends on: harness-3 · Needs from the owner: the admin's name, how the password
     is given
 
-- [ ] **base-2: SSH with keys and current algorithms only**
+- [x] **base-2: SSH with keys and current algorithms only** (2026-11-26; the key exchanges
+  are post-quantum only, so a client needs OpenSSH 9.0 or newer)
   - Acceptance: Password login is off, only the admin may log in, and ssh-audit reports no
     failure and no warning against the machine.
   - Verify: machine test with ssh-audit 3.9.0; a password login attempt is refused.

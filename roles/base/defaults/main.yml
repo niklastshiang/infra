@@ -8,3 +8,26 @@
 
 # CIS asks for at least 14 characters; the command refuses a shorter password.
 base_admin_password_min_length: 14
+
+# SSH. Further users that may log in beside the admin (the deploy role adds its accounts).
+base_ssh_users: []
+
+# The algorithms sshd offers, measured with this version of ssh-audit (ADR 0006).
+base_ssh_audit_version: 3.9.0
+base_ssh_host_key_algorithms:
+  - ssh-ed25519
+base_ssh_kex_algorithms:
+  - mlkem768x25519-sha256
+  - sntrup761x25519-sha512
+  - sntrup761x25519-sha512@openssh.com
+base_ssh_ciphers:
+  - chacha20-poly1305@openssh.com
+  - aes256-gcm@openssh.com
+  - aes128-gcm@openssh.com
+  - aes256-ctr
+  - aes192-ctr
+  - aes128-ctr
+base_ssh_macs:
+  - hmac-sha2-512-etm@openssh.com
+  - hmac-sha2-256-etm@openssh.com
+  - umac-128-etm@openssh.com

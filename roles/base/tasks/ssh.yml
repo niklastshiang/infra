@@ -1,0 +1,15 @@
+---
+# The admin exists and the run is the admin's by now (admin.yml), so closing root's login and
+# everything but keys cannot lock the run out.
+- name: SSH lets in the listed users with a key, and offers current algorithms only
+  ansible.builtin.template:
+    src: sshd.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-infra.conf
+    owner: root
+    group: root
+    mode: "0600"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload sshd
+
+- name: SSH's settings hold before the run goes on
+  ansible.builtin.meta: flush_handlers

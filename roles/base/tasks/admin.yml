@@ -46,16 +46,3 @@
 
 - name: Open the connection again, as the admin
   ansible.builtin.meta: reset_connection
-
-- name: Root cannot log in over SSH
-  ansible.builtin.template:
-    src: sshd-root.conf.j2
-    dest: /etc/ssh/sshd_config.d/00-infra-root.conf
-    owner: root
-    group: root
-    mode: "0600"
-    validate: /usr/sbin/sshd -t -f %s
-  notify: Reload sshd
-
-- name: Root's login is closed before the run goes on
-  ansible.builtin.meta: flush_handlers
