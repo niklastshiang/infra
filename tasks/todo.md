@@ -43,7 +43,8 @@ files, M three to five.
 
 ## Phase 2: base
 
-- [ ] **base-1: The admin user, and the same command for the first and every later run**
+- [x] **base-1: The admin user, and the same command for the first and every later run**
+  (2026-11-26; the admin's real name and keys are still the owner's to set)
   - Acceptance: On a fresh machine the run logs in as root, creates the admin with the owner's
     key and password, and closes the root login. A later run logs in as the admin and uses
     `sudo` with the password. Neither needs a different command.

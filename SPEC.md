@@ -68,8 +68,9 @@ Build order: harness → base → web → deploy → hardening → audit → wat
 
 ### The command
 
-`uv run ansible-playbook site.yml -K` is the whole interface. It asks for the admin's password
-(`-K`), sets the server up, runs the audit, and ends red when a check fails.
+`uv run ansible-playbook site.yml` is the whole interface. It asks for the admin's password,
+sets the server up, runs the audit, and ends red when a check fails. On a fresh server the
+password typed is the one the admin gets; on every later run it is the one `sudo` asks for.
 
 - The first run on a fresh server and every later run are the same command. On a fresh server
   it logs in the way the provider set the server up (root with the owner's SSH key), creates
@@ -235,8 +236,8 @@ again, and the configuration is this repository.
 ```sh
 uv sync --locked                                                       # the pinned tools
 uv run --locked ansible-galaxy collection install -r requirements.yml  # the collection
-uv run ansible-playbook site.yml -K                                    # set up and audit the servers
-uv run ansible-playbook site.yml -K --limit <host>                     # one server
+uv run ansible-playbook site.yml                                       # set up and audit the servers
+uv run ansible-playbook site.yml --limit <host>                        # one server
 scripts/check.sh fast                                                  # after every change
 scripts/check.sh task                                                  # before every commit
 scripts/check.sh full                                                  # CI: task plus the run against a fresh machine
@@ -328,7 +329,7 @@ Comments say why, in English. Commit messages in English.
 
 ## Success Criteria
 
-1. On a fresh AlmaLinux 10.3 machine, `uv run ansible-playbook site.yml -K` ends green, and a
+1. On a fresh AlmaLinux 10.3 machine, `uv run ansible-playbook site.yml` ends green, and a
    second run reports `changed=0`.
 2. The CIS scan reports no failing rule outside `hardening/exceptions.yml`, and the owner has
    approved every exception in that file.

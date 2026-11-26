@@ -1,0 +1,10 @@
+---
+# The admin: the one user the owner logs in as. No default for the name and the keys: a server
+# without them is not set up (inventory/group_vars/webservers/base.yml).
+#
+# base_admin_user: the admin's name
+# base_admin_keys: the public SSH keys that may log in as the admin, a list
+# base_admin_password: asked by the command, never written down in this repository
+
+# CIS asks for at least 14 characters; the command refuses a shorter password.
+base_admin_password_min_length: 14

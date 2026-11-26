@@ -1,0 +1,5 @@
+---
+# What the machine test sets instead of the real servers' values. None of it is a secret:
+# the machine lives for one test.
+base_admin_user: admin
+base_admin_password: only-for-the-test-machine

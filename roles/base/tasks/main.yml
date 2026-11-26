@@ -1,0 +1,3 @@
+---
+- name: The admin user
+  ansible.builtin.import_tasks: admin.yml

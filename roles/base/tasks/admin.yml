@@ -1,0 +1,61 @@
+---
+- name: The admin has a name, at least one key and a long enough password
+  ansible.builtin.assert:
+    that:
+      - base_admin_keys is defined
+      - base_admin_keys | length > 0
+      - base_admin_password | length >= base_admin_password_min_length
+    fail_msg: >-
+      The admin needs base_admin_keys (inventory/group_vars/webservers/base.yml) and a password
+      of at least {{ base_admin_password_min_length }} characters.
+    quiet: true
+  no_log: true
+
+- name: The admin exists and may use sudo
+  ansible.builtin.user:
+    name: "{{ base_admin_user }}"
+    groups: [wheel]
+    append: true
+    shell: /bin/bash
+    # Set once, when the user is created. Afterwards the password is the owner's to change.
+    password: "{{ base_admin_password | ansible.builtin.password_hash('sha512') }}"
+    update_password: on_create
+    state: present
+  no_log: true
+
+- name: Only the owner's keys log in as the admin
+  ansible.posix.authorized_key:
+    user: "{{ base_admin_user }}"
+    key: "{{ base_admin_keys | join('\n') }}"
+    exclusive: true
+    state: present
+
+# Cloud images let their first user use sudo without a password. Nobody may here (CIS).
+- name: No sudo without a password from the image's own settings
+  ansible.builtin.file:
+    path: /etc/sudoers.d/90-cloud-init-users
+    state: absent
+
+# From here on the run is the admin's: root's login closes below, and a run that still
+# depended on it would fail as soon as its connection had to be opened again.
+- name: Go on as the admin
+  ansible.builtin.set_fact:
+    ansible_user: "{{ base_admin_user }}"
+    ansible_become: true
+  when: base_fresh_server
+
+- name: Open the connection again, as the admin
+  ansible.builtin.meta: reset_connection
+
+- name: Root cannot log in over SSH
+  ansible.builtin.template:
+    src: sshd-root.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-infra-root.conf
+    owner: root
+    group: root
+    mode: "0600"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload sshd
+
+- name: Root's login is closed before the run goes on
+  ansible.builtin.meta: flush_handlers

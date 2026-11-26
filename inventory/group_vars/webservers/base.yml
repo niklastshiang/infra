@@ -1,0 +1,7 @@
+---
+# The admin of the real servers. Both values are the owner's to set (SPEC.md, open question 2);
+# until then the command stops with a message that names them.
+#
+# base_admin_user: <the admin's name>
+# base_admin_keys:
+#   - ssh-ed25519 AAAA… <the owner's public key>

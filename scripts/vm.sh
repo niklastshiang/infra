@@ -3,6 +3,7 @@
 #
 #   scripts/vm.sh up      start a fresh machine and wait until SSH answers
 #   scripts/vm.sh ssh     log in, or run a command on it: scripts/vm.sh ssh getenforce
+#                         (as root on a fresh machine; VM_USER=admin after the command ran)
 #   scripts/vm.sh run     the machine test: a fresh machine, the command twice, machine removed
 #   scripts/vm.sh down    remove the machine and everything it wrote
 #
@@ -46,7 +47,7 @@ port() {
 }
 
 on_machine() {
-  ssh -i "$run/key" -p "$(port)" "${ssh_options[@]}" root@127.0.0.1 "$@"
+  ssh -i "$run/key" -p "$(port)" "${ssh_options[@]}" "${VM_USER:-root}@127.0.0.1" "$@"
 }
 
 up() {
@@ -73,7 +74,6 @@ webservers:
     $name:
       ansible_host: 127.0.0.1
       ansible_port: $(port)
-      ansible_user: root
       ansible_ssh_private_key_file: $PWD/$run/key
       ansible_ssh_common_args: -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
 INVENTORY
@@ -100,9 +100,14 @@ machine_test() {
   local pass
   for pass in first second; do
     echo "vm.sh: the $pass run" >&2
-    uv run --locked ansible-playbook -i "$run/inventory.yml" site.yml | tee "$run/$pass.log"
+    uv run --locked ansible-playbook -i "$run/inventory.yml" site.yml \
+      -e @tests/vm/vars.yml -e "{\"base_admin_keys\": [\"$(cat "$run/key.pub")\"]}" \
+      | tee "$run/$pass.log"
     uv run --locked python scripts/run_result.py "--$pass" "$run/$pass.log"
   done
+  echo "vm.sh: checking the machine" >&2
+  # shellcheck source=tests/vm/verify.sh
+  source tests/vm/verify.sh
 }
 
 case "${1:-}" in

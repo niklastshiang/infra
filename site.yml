@@ -1,9 +1,46 @@
 ---
 # The one command: uv run ansible-playbook site.yml
-# On Day 1 it only checks that every server answers; the roles come with the spec.
-- name: Set up the web servers
+# It asks for the admin's password once. A fresh server and a server that is already set up
+# take the same command (SPEC.md, "The command").
+
+- name: Find out how to log in
   hosts: webservers
   gather_facts: false
+  vars_prompt:
+    - name: base_admin_password
+      prompt: The admin's password (set on a fresh server, needed for sudo on every later run)
+      private: true
   tasks:
-    - name: Check that the server answers
+    - name: The admin's name is set
+      ansible.builtin.assert:
+        that:
+          - base_admin_user is defined
+          - base_admin_user | length > 0
+          - base_admin_user != 'root'
+        fail_msg: Set base_admin_user for this server (inventory/group_vars/webservers/base.yml).
+        quiet: true
+
+    # A fresh server only knows root, the way the provider handed it over. Once the admin
+    # exists, root can no longer log in, so a refused login as the admin means: fresh server.
+    - name: Try to log in as the admin
       ansible.builtin.ping:
+      vars:
+        ansible_user: "{{ base_admin_user }}"
+      ignore_unreachable: true
+      register: base_admin_login
+
+    - name: Forget the refused login
+      ansible.builtin.meta: clear_host_errors
+
+    - name: Log in as root on a fresh server, as the admin with sudo on every other
+      ansible.builtin.set_fact:
+        base_fresh_server: "{{ base_admin_login.unreachable | default(false) }}"
+        ansible_user: "{{ 'root' if base_admin_login.unreachable | default(false) else base_admin_user }}"
+        ansible_become: "{{ not (base_admin_login.unreachable | default(false)) }}"
+        ansible_become_password: "{{ base_admin_password }}"
+      no_log: true
+
+- name: Set up the web servers
+  hosts: webservers
+  roles:
+    - role: base
