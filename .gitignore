@@ -24,3 +24,6 @@ reports/
 *.zip
 *.pem
 *.key
+
+# The test machine: the image, its disk, its key (scripts/vm.sh)
+.vm/

@@ -1,0 +1,3 @@
+# QEMU for the test machine (ADR 0008). AlmaLinux 10.3, pinned by digest.
+FROM quay.io/almalinuxorg/almalinux@sha256:498b0b31dab82c3be22ac50efb8bf865adce85576495da20de8cedc48b29eec6
+RUN dnf -y install qemu-kvm-core qemu-img mtools && dnf clean all

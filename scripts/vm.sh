@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# The test machine (ADR 0008): a fresh AlmaLinux 10.3 machine to run the command against.
+#
+#   scripts/vm.sh up      start a fresh machine and wait until SSH answers
+#   scripts/vm.sh ssh     log in, or run a command on it: scripts/vm.sh ssh getenforce
+#   scripts/vm.sh run     the machine test: a fresh machine, the command twice, machine removed
+#   scripts/vm.sh down    remove the machine and everything it wrote
+#
+# Needs podman and /dev/kvm. The image is downloaded once into .vm/cache/ and checked against
+# its checksum before every start. VM_NAME (default "infra-vm") names the machine, so a second
+# one can stand next to the first; VM_MEMORY is its memory in MB (default 2048).
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+# AlmaLinux's CHECKSUM file, read on 2026-11-26 (ADR 0008). An update is its own commit.
+image_url="https://repo.almalinux.org/almalinux/10/cloud/x86_64/images/AlmaLinux-10-GenericCloud-10.3-20261116.0.x86_64.qcow2"
+image_sha256="845d3a4e41fde973bdbf9763b62a88538c1a1fadc2332a89f6ea01e2c17c78ee"
+
+name="${VM_NAME:-infra-vm}"
+memory="${VM_MEMORY:-2048}"
+cache=".vm/cache"
+run=".vm/$name"
+image="$cache/image.qcow2"
+ssh_options=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes
+  -o ConnectTimeout=3 -o LogLevel=ERROR)
+
+fail() {
+  echo "vm.sh: $*" >&2
+  exit 1
+}
+
+fetch_image() {
+  mkdir -p "$cache"
+  if [[ ! -f "$image" ]]; then
+    echo "vm.sh: downloading the AlmaLinux 10.3 cloud image (about 550 MB)" >&2
+    curl --fail --silent --show-error --location --output "$image.part" "$image_url"
+    mv "$image.part" "$image"
+  fi
+  if ! echo "$image_sha256  $image" | sha256sum --check --status; then
+    fail "checksum mismatch for $image, refusing to start it (delete the file to download it again)"
+  fi
+}
+
+port() {
+  podman port "$name" 2222/tcp | sed 's/.*://'
+}
+
+on_machine() {
+  ssh -i "$run/key" -p "$(port)" "${ssh_options[@]}" root@127.0.0.1 "$@"
+}
+
+up() {
+  [[ -e /dev/kvm ]] || fail "no /dev/kvm on this computer"
+  down
+  fetch_image
+  podman build --quiet --tag infra-vm-qemu --file tests/vm/Containerfile tests/vm > /dev/null
+  mkdir -p "$run"
+  ssh-keygen -q -t ed25519 -N "" -C "$name" -f "$run/key"
+  # The way a provider hands a server over: root, with the owner's key.
+  printf '#cloud-config\ndisable_root: false\nusers:\n  - name: root\n    ssh_authorized_keys:\n      - %s\n' \
+    "$(cat "$run/key.pub")" > "$run/user-data"
+  printf 'instance-id: %s\nlocal-hostname: %s\n' "$name" "$name" > "$run/meta-data"
+  podman run --detach --name "$name" --device /dev/kvm --security-opt label=disable \
+    --env VM_MEMORY="$memory" --publish 127.0.0.1::2222 \
+    --volume "$PWD/$cache:/cache:ro" --volume "$PWD/$run:/run/vm" \
+    --volume "$PWD/tests/vm/start.sh:/start.sh:ro" infra-vm-qemu /start.sh > /dev/null
+  for _ in $(seq 1 100); do
+    if on_machine true 2> /dev/null; then
+      cat > "$run/inventory.yml" <<INVENTORY
+---
+webservers:
+  hosts:
+    $name:
+      ansible_host: 127.0.0.1
+      ansible_port: $(port)
+      ansible_user: root
+      ansible_ssh_private_key_file: $PWD/$run/key
+      ansible_ssh_common_args: -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+INVENTORY
+      echo "vm.sh: $name is up, SSH on 127.0.0.1:$(port)" >&2
+      return
+    fi
+    sleep 3
+  done
+  podman logs "$name" 2>&1 | tail -20 >&2 || true
+  tail -30 "$run/console.log" >&2 || true
+  fail "$name did not answer on SSH within five minutes"
+}
+
+down() {
+  podman rm --force --ignore "$name" > /dev/null
+  rm -rf "$run"
+}
+
+# The machine test: the command against a fresh machine, twice. The first run has to end
+# green, the second must change nothing (scripts/run_result.py reads Ansible's recap).
+machine_test() {
+  up
+  trap down EXIT
+  local pass
+  for pass in first second; do
+    echo "vm.sh: the $pass run" >&2
+    uv run --locked ansible-playbook -i "$run/inventory.yml" site.yml | tee "$run/$pass.log"
+    uv run --locked python scripts/run_result.py "--$pass" "$run/$pass.log"
+  done
+}
+
+case "${1:-}" in
+  up) up ;;
+  ssh) shift; on_machine "$@" ;;
+  run) machine_test ;;
+  down) down ;;
+  *) fail "use up, ssh, run or down" ;;
+esac
