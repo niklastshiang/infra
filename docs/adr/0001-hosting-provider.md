@@ -27,6 +27,20 @@ Hetzner's prices are its net prices (5.49 € and 6.49 € plus 0.50 € for IPv
 On 2026-11-26 Hetzner's site marked CPX02, CX23 and CAX11 as "currently unavailable". Infomaniak
 could not be read.
 
+## Memory, measured
+
+Measured on 2026-11-26 on test machines set up by this repository (task `hardening-1`), as the
+peak of the process group:
+
+| Machine | CIS scan (OpenSCAP) | AIDE, building its database | Result |
+|---|---|---|---|
+| 2 GB | 558 MB | 557 MB | both ran; about 1.4 GB stayed available |
+| 1 GB | 344 MB | 449 MB | both ran, nothing was killed for lack of memory; about 530 MB stayed available |
+
+The peaks include file cache, which is why they are lower on the smaller machine. A plan with
+1 GB, such as Hetzner's CPX02, is enough for the setup, the scan and AIDE. 4 GB was not
+measured: 1 GB already works.
+
 ## Decision
 
 Open. Claude recommends Hetzner: its green electricity is the best documented. Its commitment is

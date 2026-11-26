@@ -1,0 +1,12 @@
+---
+# The CIS rules this server does not meet, and why (SPEC.md, "hardening"; ADR 0006).
+#
+# One entry per rule:
+#   - rule: the rule's id without "xccdf_org.ssgproject.content_rule_"
+#     reason: why this server cannot or should not meet it, as a sentence
+#     date: the day the owner approved it
+#     approved_by: the owner
+#
+# The scan runs with exactly these rules switched off; every other failing rule fails the
+# run. An entry is never added to get a run green without the owner.
+hardening_exceptions: []

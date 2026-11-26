@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by the infra repository (roles/hardening) from hardening/exceptions.yml.
+     Changes made here by hand are overwritten. -->
+<xccdf:Tailoring xmlns:xccdf="http://checklists.nist.gov/xccdf/1.2" id="xccdf_ng.tshia.infra_tailoring_cis">
+  <xccdf:benchmark href="{{ hardening_datastream }}"/>
+  <xccdf:version time="2026-11-26T00:00:00">1</xccdf:version>
+  <xccdf:Profile id="{{ hardening_tailored_profile }}" extends="{{ hardening_profile }}">
+    <xccdf:title xmlns:xhtml="http://www.w3.org/1999/xhtml" xml:lang="en-US">CIS Level 2 Server with the exceptions of hardening/exceptions.yml</xccdf:title>
+{% for exception in hardening_exceptions %}
+    <!-- {{ exception.date }}, approved by {{ exception.approved_by }} -->
+    <xccdf:select idref="xccdf_org.ssgproject.content_rule_{{ exception.rule }}" selected="false"/>
+{% endfor %}
+  </xccdf:Profile>
+</xccdf:Tailoring>

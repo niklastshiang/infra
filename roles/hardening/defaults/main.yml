@@ -1,0 +1,17 @@
+---
+# The measure: CIS AlmaLinux OS 10 Benchmark, Level 2 Server, as the profile of the
+# scap-security-guide that the distribution ships (ADR 0006, confirmed in ADR 0008).
+hardening_datastream: /usr/share/xml/scap/ssg/content/ssg-almalinux10-ds.xml
+hardening_profile: xccdf_org.ssgproject.content_profile_cis
+
+# The rules that are switched off, each with its reason and the owner's approval. The list is
+# hardening/exceptions.yml and nowhere else; an entry is never added without the owner.
+hardening_exceptions: []
+
+# Where the tailoring file and the last scan's results live on the server.
+hardening_dir: /etc/infra
+hardening_results: /var/lib/infra/cis
+
+# /tmp is memory-backed, so that it is a file system of its own (CIS) without a partition.
+# Nothing can be executed from it. It may take up to this share of the memory.
+hardening_tmp_size: 50%

@@ -1,0 +1,154 @@
+---
+- name: Every exception names its rule, its reason, its date and who approved it
+  ansible.builtin.assert:
+    that:
+      - item.rule is defined and item.rule is match('^[a-z0-9_-]+$')
+      - item.reason is defined and item.reason | length >= 20
+      - item.date is defined
+      - item.approved_by is defined and item.approved_by | length > 0
+    fail_msg: >-
+      An entry of hardening/exceptions.yml needs rule, reason (a sentence), date and
+      approved_by. An exception is never added without the owner.
+    quiet: true
+  loop: "{{ hardening_exceptions }}"
+  loop_control:
+    label: "{{ item.rule | default('an entry without a rule') }}"
+
+# audit-rules holds the tools that load audit rules. The profile's remediation needs them and
+# does not install them itself (found on 2026-11-26: 68 rules ended in an error without it).
+- name: The scanner, its content and the audit tools are installed
+  ansible.builtin.dnf:
+    name:
+      - openscap-scanner
+      - scap-security-guide
+      - audit
+      - audit-rules
+    state: present
+
+- name: The folder for the settings of /tmp exists
+  ansible.builtin.file:
+    path: /etc/systemd/system/tmp.mount.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Written before /tmp is first mounted this way. A later change of the options takes effect
+# with the next reboot.
+- name: Nothing can be executed from /tmp
+  ansible.builtin.template:
+    src: tmp-mount.conf.j2
+    dest: /etc/systemd/system/tmp.mount.d/infra.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+# The module's own files go to /var/tmp for this one task: it mounts over /tmp, where they
+# would lie otherwise, and the task would lose them halfway.
+- name: The directory /tmp is a file system of its own, kept in memory
+  ansible.builtin.systemd_service:
+    name: tmp.mount
+    enabled: true
+    state: started
+    daemon_reload: true
+  environment:
+    TMPDIR: /var/tmp
+
+# The journal keeps the logs. CIS asks for one of journald and rsyslog, not both, and the
+# profile's fixes for rsyslog's files start rsyslog again when it is only switched off
+# (found on 2026-11-26). Without the package those rules do not apply.
+- name: The second log service is not installed
+  ansible.builtin.dnf:
+    name: rsyslog
+    state: absent
+
+- name: The folders for the tailoring file and the scan's results exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - "{{ hardening_dir }}"
+    - "{{ hardening_results }}"
+
+- name: The scan switches off exactly the rules of hardening/exceptions.yml
+  ansible.builtin.template:
+    src: tailoring.xml.j2
+    dest: "{{ hardening_dir }}/cis-tailoring.xml"
+    owner: root
+    group: root
+    mode: "0600"
+
+# oscap ends with 0 when every rule passes and with 2 when at least one fails.
+- name: The server is measured against the profile
+  ansible.builtin.command:
+    cmd: "{{ hardening_scan }} {{ hardening_datastream }}"
+  register: hardening_before
+  changed_when: false
+  failed_when: hardening_before.rc not in [0, 2]
+
+# From the same content that measures, so what is applied and what is measured cannot drift
+# apart (SPEC.md, "hardening").
+- name: The rules that fail are applied
+  ansible.builtin.command:
+    cmd: "{{ hardening_scan }} --remediate {{ hardening_datastream }}"
+  register: hardening_applied
+  changed_when: true
+  failed_when: hardening_applied.rc not in [0, 2]
+  when: hardening_before.rc == 2
+
+# Some fixes undo part of an earlier one (found on 2026-11-26), so a fresh server needs a
+# second round. A server that is in line needs none: the first measurement passes.
+- name: The server is measured after the first round
+  ansible.builtin.command:
+    cmd: "{{ hardening_scan }} {{ hardening_datastream }}"
+  register: hardening_between
+  changed_when: false
+  failed_when: hardening_between.rc not in [0, 2]
+  when: hardening_before.rc == 2
+
+- name: The rules that still fail are applied in a second round
+  ansible.builtin.command:
+    cmd: "{{ hardening_scan }} --remediate {{ hardening_datastream }}"
+  register: hardening_applied_again
+  changed_when: true
+  failed_when: hardening_applied_again.rc not in [0, 2]
+  when: hardening_before.rc == 2 and hardening_between.rc == 2
+
+# Part of what the rules set only holds after a restart (kernel options, the audit rules,
+# /tmp as a file system of its own for services that were already running). So a run that
+# had to apply rules restarts the server once; a run that finds it in line does not.
+- name: The server restarts, so that everything the rules set is in force
+  ansible.builtin.reboot:
+    reboot_timeout: 300
+  when: hardening_before.rc == 2
+
+# The remediation takes the settings it owns out of every sshd file, ours included, and writes
+# them to a file of its own. The values are the same (roles/base says why), so writing our
+# file again here keeps the next run from finding a difference. After the restart: these
+# tasks also run every handler that waits, and Caddy cannot reload before it.
+- name: SSH's settings are complete again after the remediation
+  ansible.builtin.include_role:
+    name: base
+    tasks_from: ssh.yml
+  when: hardening_before.rc == 2
+
+- name: The server is measured again, and the results are kept
+  ansible.builtin.command:
+    cmd: >-
+      {{ hardening_scan }} --results {{ hardening_results }}/results.xml
+      --report {{ hardening_results }}/report.html {{ hardening_datastream }}
+  register: hardening_after
+  changed_when: false
+  failed_when: hardening_after.rc not in [0, 2]
+
+- name: Every rule passes or is an approved exception
+  ansible.builtin.assert:
+    that: hardening_after.rc == 0
+    fail_msg: >-
+      These CIS rules fail and are not in hardening/exceptions.yml:
+      {{ hardening_after.stdout | regex_findall('Rule\s+xccdf_org\.ssgproject\.content_rule_(\S+)\n(?:.*\n){1,4}?Result\s+fail') | join(', ') }}.
+      Fix them in a role, or put each to the owner as an exception.
+    quiet: true

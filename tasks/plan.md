@@ -24,8 +24,9 @@ touched only in the last module. 26 tasks, seven checkpoints with the owner.
   it.
 - **Remediation and measurement share one source.** The CIS rules are applied from the same
   `scap-security-guide` content that the scan measures. `hardening/exceptions.yml` is the only
-  place a rule is switched off; a small tested Python script turns it into the tailoring file
-  the scan uses.
+  place a rule is switched off; an Ansible template turns it into the tailoring file the scan
+  uses, and the role refuses an entry without a reason or an approval. (Planned as a Python
+  script; the template needs no YAML parser outside Ansible.)
 - **One HTTP and TLS check for three uses.** `scripts/site_check.py` is the audit after a run,
   the machine test, and the outside watcher. It uses the standard library only.
 - **Hardening comes after web and deploy,** so that what it breaks is visible at once: the

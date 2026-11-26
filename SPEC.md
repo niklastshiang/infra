@@ -181,10 +181,18 @@ with 404.
   the `scap-security-guide` that AlmaLinux ships (confirmed on a test machine on 2026-11-26,
   ADR 0008).
 - Remediation comes from that same content, so the rules that are applied and the rules that
-  are measured cannot drift apart. Own tasks only where the content cannot do it.
+  are measured cannot drift apart. Own tasks only where the content cannot do it: `/tmp` is
+  kept in memory and nothing can be executed from it, the second log service (rsyslog) is
+  removed because the journal keeps the logs, and the package with the audit tools is
+  installed, which the remediation needs and does not install itself.
+- A fresh server gets two rounds of remediation, because some fixes undo part of an earlier
+  one, and then restarts once: part of what the rules set only holds after a restart. A server
+  that is in line is only measured; a later run that finds a failing rule applies it and
+  restarts the server as well.
 - **Exceptions** live in one file, `hardening/exceptions.yml`: the rule's id, the reason, the
   date and "approved by the owner". The scan runs with exactly these rules switched off. A rule
-  that fails and has no exception fails the run.
+  that fails and has no exception fails the run. The role refuses an entry without a reason
+  or an approval.
 - Expected exceptions, each still to be approved by the owner when the first scan shows it:
   the separate partitions for `/var`, `/var/tmp`, `/var/log`, `/var/log/audit` and `/home`
   (a cloud image has one), and sending logs to a remote log host (there is none).

@@ -146,7 +146,9 @@ files, M three to five.
 
 ## Phase 5: hardening
 
-- [ ] **hardening-1: The first scan, without remediation**
+- [x] **hardening-1: The first scan, without remediation** (2026-11-26: 203 rules pass, 202
+  fail, 34 do not apply; 1 GB of memory is enough, the figures are in ADR 0001; 4 GB was not
+  measured)
   - Acceptance: A scan of the machine as it stands after phase 4 gives the number of failing
     rules and its report. The memory a scan and an AIDE run need is measured on machines with
     1, 2 and 4 GB and written into ADR 0001.
@@ -154,7 +156,8 @@ files, M three to five.
   - Files: `roles/hardening/`, `docs/adr/0001-hosting-provider.md`
   - Size: S · Depends on: deploy-1
 
-- [ ] **hardening-2: Exceptions as one file**
+- [x] **hardening-2: Exceptions as one file** (2026-11-26; the tailoring file is an Ansible
+  template and the role checks each entry, so there is no `scripts/tailoring.py`)
   - Acceptance: `hardening/exceptions.yml` lists rule, reason, date and approval. A script
     turns it into the tailoring file of the scan and refuses an entry without a reason or an
     approval. The scan runs with it and fails the run on any other failing rule.
@@ -164,7 +167,11 @@ files, M three to five.
     `roles/hardening/`
   - Size: M · Depends on: hardening-1
 
-- [ ] **hardening-3: Remediation from the distribution's content**
+- [x] **hardening-3: Remediation from the distribution's content** (2026-11-26, tried on test
+  machines with eight exceptions that are NOT approved and not in the repository: a first run
+  takes about 7.5 minutes and ends green, a second changes nothing, and every check of
+  `tests/vm/verify.sh` still passes. The role is not in `site.yml` yet: without approved
+  exceptions it ends red, as it must.)
   - Acceptance: The role applies the CIS Level 2 Server rules from `scap-security-guide`.
     Afterwards the admin still logs in, an upload still works and the fixture site still
     passes `site_check.py`. The time the run takes is measured and the CI limit set from it.
@@ -178,6 +185,18 @@ files, M three to five.
   - Verify: machine test; the owner's approval is in each entry.
   - Files: `hardening/exceptions.yml`, `roles/hardening/`, `CONSTRAINTS.md`
   - Size: M · Depends on: hardening-3 · Needs from the owner: a decision on each exception
+  - What is left after remediation (2026-11-26), 8 of 439 rules:
+    - `partition_for_home`, `partition_for_var`, `partition_for_var_tmp`,
+      `partition_for_var_log`, `partition_for_var_log_audit`: the cloud image has one
+      partition. Proposed: exception.
+    - `service_systemd-journal-upload_enabled`: wants the logs sent to a log host; there is
+      none. Proposed: exception.
+    - `ensure_root_password_configured`: root has no password. To decide: set it (from the
+      password the command asks for anyway), or exception.
+    - `grub2_password`: the boot menu can be edited without a password. To decide: set it the
+      same way, or exception.
+  - Then: add `hardening` to `site.yml`, raise the CI time limit (a full machine test takes
+    about ten minutes with it), and put the hardening checks into `tests/vm/verify.sh`.
 
 ### Checkpoint: hardening
 - [ ] Success criterion 2: no failing rule outside the approved exceptions

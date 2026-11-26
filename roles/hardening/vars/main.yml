@@ -1,0 +1,6 @@
+---
+# The profile the scan really uses: the CIS profile with the exceptions switched off.
+hardening_tailored_profile: xccdf_ng.tshia.infra_profile_cis_tailored
+hardening_scan: >-
+  oscap xccdf eval --tailoring-file {{ hardening_dir }}/cis-tailoring.xml
+  --profile {{ hardening_tailored_profile }}
