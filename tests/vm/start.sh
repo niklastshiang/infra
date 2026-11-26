@@ -10,4 +10,4 @@ mcopy -i seed.img user-data meta-data ::
 exec /usr/libexec/qemu-kvm -machine q35,accel=kvm -cpu host -m "$VM_MEMORY" -smp 2 -display none \
   -serial file:/run/vm/console.log \
   -drive file=disk.qcow2,if=virtio -drive file=seed.img,if=virtio,format=raw \
-  -nic user,model=virtio-net-pci,hostfwd=tcp:0.0.0.0:2222-:22
+  -nic user,model=virtio-net-pci,hostfwd=tcp:0.0.0.0:2222-:22,hostfwd=tcp:0.0.0.0:8080-:80,hostfwd=tcp:0.0.0.0:8443-:443

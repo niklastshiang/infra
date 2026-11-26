@@ -29,6 +29,7 @@ import re
 import socket
 import ssl
 import sys
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -242,7 +243,11 @@ def handshake(
 ) -> tuple[str, str, dict] | None:
     """A TLS handshake with exactly one version. None when the server refuses it."""
     context = where.context()
-    context.minimum_version = context.maximum_version = version
+    with warnings.catch_warnings():
+        # Python calls TLS 1.0 and 1.1 deprecated. Offering them is the point here: it is the
+        # only way to see that the server refuses them.
+        warnings.simplefilter("ignore", DeprecationWarning)
+        context.minimum_version = context.maximum_version = version
     if ciphers:
         context.set_ciphers(ciphers)
     elif version < ssl.TLSVersion.TLSv1_2:

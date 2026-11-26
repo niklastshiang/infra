@@ -4,7 +4,10 @@
 #   scripts/vm.sh up      start a fresh machine and wait until SSH answers
 #   scripts/vm.sh ssh     log in, or run a command on it: scripts/vm.sh ssh getenforce
 #                         (as root on a fresh machine; VM_USER=admin after the command ran)
-#   scripts/vm.sh run     the machine test: a fresh machine, the command twice, machine removed
+#   scripts/vm.sh run     the machine test: a fresh machine, the command twice, the checks of
+#                         tests/vm/verify.sh, machine removed
+#   scripts/vm.sh play    the command once against the machine that is up
+#   scripts/vm.sh verify  the checks alone, against the machine that is up
 #   scripts/vm.sh down    remove the machine and everything it wrote
 #
 # Needs podman and /dev/kvm. The image is downloaded once into .vm/cache/ and checked against
@@ -42,8 +45,10 @@ fetch_image() {
   fi
 }
 
-port() {
-  podman port "$name" 2222/tcp | sed 's/.*://'
+port() { # the port on this computer that leads to a port of the machine (22, 80 or 443)
+  local inside=2222
+  case "${1:-22}" in 80) inside=8080 ;; 443) inside=8443 ;; esac
+  podman port "$name" "$inside/tcp" | sed 's/.*://'
 }
 
 on_machine() {
@@ -62,7 +67,8 @@ up() {
     "$(cat "$run/key.pub")" > "$run/user-data"
   printf 'instance-id: %s\nlocal-hostname: %s\n' "$name" "$name" > "$run/meta-data"
   podman run --detach --name "$name" --device /dev/kvm --security-opt label=disable \
-    --env VM_MEMORY="$memory" --publish 127.0.0.1::2222 \
+    --env VM_MEMORY="$memory" \
+    --publish 127.0.0.1::2222 --publish 127.0.0.1::8080 --publish 127.0.0.1::8443 \
     --volume "$PWD/$cache:/cache:ro" --volume "$PWD/$run:/run/vm" \
     --volume "$PWD/tests/vm/start.sh:/start.sh:ro" infra-vm-qemu /start.sh > /dev/null
   for _ in $(seq 1 100); do
@@ -100,11 +106,18 @@ machine_test() {
   local pass
   for pass in first second; do
     echo "vm.sh: the $pass run" >&2
-    uv run --locked ansible-playbook -i "$run/inventory.yml" site.yml \
-      -e @tests/vm/vars.yml -e "{\"base_admin_keys\": [\"$(cat "$run/key.pub")\"]}" \
-      | tee "$run/$pass.log"
+    play | tee "$run/$pass.log"
     uv run --locked python scripts/run_result.py "--$pass" "$run/$pass.log"
   done
+  verify
+}
+
+play() {
+  uv run --locked ansible-playbook -i "$run/inventory.yml" site.yml \
+    -e @tests/vm/vars.yml -e "vm_key='$(cat "$run/key.pub")'"
+}
+
+verify() {
   echo "vm.sh: checking the machine" >&2
   # shellcheck source=tests/vm/verify.sh
   source tests/vm/verify.sh
@@ -114,6 +127,8 @@ case "${1:-}" in
   up) up ;;
   ssh) shift; on_machine "$@" ;;
   run) machine_test ;;
+  play) play ;;
+  verify) verify ;;
   down) down ;;
-  *) fail "use up, ssh, run or down" ;;
+  *) fail "use up, ssh, run, play, verify or down" ;;
 esac

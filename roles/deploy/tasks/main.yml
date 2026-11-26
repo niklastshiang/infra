@@ -1,0 +1,44 @@
+---
+- name: Rsync and its restricted mode are installed
+  ansible.builtin.dnf:
+    name:
+      - rsync
+      - rsync-rrsync
+    state: present
+
+# An ordinary user with its home in /home: there SELinux lets sshd read the account's key
+# without a rule of our own. The account has no password and its key only runs rsync.
+- name: Each site has its own upload account
+  ansible.builtin.user:
+    name: "deploy-{{ item.domain | replace('.', '-') }}"
+    comment: "Uploads {{ item.domain }}"
+    shell: /bin/sh
+    state: present
+  loop: "{{ sites }}"
+  loop_control:
+    label: "{{ item.domain }}"
+
+- name: Each site's folder belongs to its upload account, and everybody may read it
+  ansible.builtin.file:
+    path: "{{ web_root }}/{{ item.domain }}"
+    state: directory
+    owner: "deploy-{{ item.domain | replace('.', '-') }}"
+    group: "deploy-{{ item.domain | replace('.', '-') }}"
+    mode: "0755"
+    setype: httpd_sys_content_t # what an upload inherits, and what Caddy may read
+  loop: "{{ sites }}"
+  loop_control:
+    label: "{{ item.domain }}"
+
+# restrict: no shell, no forwarding, no terminal. The forced command lets rsync write into the
+# site's folder (-wo: write only) and refuses everything else, whatever the client asks for.
+- name: Each site's key may write its own folder with rsync, and nothing else
+  ansible.posix.authorized_key:
+    user: "deploy-{{ item.domain | replace('.', '-') }}"
+    key: "{{ item.deploy_key }}"
+    key_options: 'command="/usr/bin/rrsync -wo {{ web_root }}/{{ item.domain }}/",restrict'
+    exclusive: true
+    state: present
+  loop: "{{ sites }}"
+  loop_control:
+    label: "{{ item.domain }}"

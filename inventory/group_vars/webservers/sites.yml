@@ -1,0 +1,8 @@
+---
+# The sites the real servers deliver (SPEC.md, "web"). One entry per site; a new site is an
+# entry here plus its DNS records.
+#
+# tshia.ng comes with the module `golive`: its entry needs the public half of the deploy key
+# the owner creates (docs/runbook.md), and the owner still wants to settle where a site's
+# headers are kept.
+sites: []

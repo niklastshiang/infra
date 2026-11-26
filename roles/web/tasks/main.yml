@@ -1,0 +1,55 @@
+---
+# Before Caddy: its package labels its files for SELinux only when this tool is there, and
+# only then Caddy runs confined (as httpd_t) instead of unconfined.
+- name: The tool that sets SELinux labels is installed
+  ansible.builtin.dnf:
+    name: policycoreutils-python-utils
+    state: present
+
+- name: The key that signs Caddy's packages is the pinned one
+  ansible.builtin.rpm_key:
+    key: "{{ web_copr_key }}"
+    fingerprint: "{{ web_copr_key_fingerprint }}"
+    state: present
+
+- name: Caddy's package repository is known
+  ansible.builtin.yum_repository:
+    name: copr-caddy
+    description: Caddy, from the Caddy project's COPR repository
+    baseurl: "{{ web_copr_baseurl }}"
+    gpgcheck: true
+    gpgkey: "{{ web_copr_key }}"
+    enabled: true
+    state: present
+
+- name: Caddy is installed
+  ansible.builtin.dnf:
+    name: caddy
+    state: present
+
+- name: The folder that holds every site's files exists
+  ansible.builtin.file:
+    path: "{{ web_root }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+    # Named here although the system's policy says the same for /srv/www: a folder Ansible
+    # creates takes its parent's label, and Caddy (httpd_t) could not read the sites.
+    setype: httpd_sys_content_t
+
+- name: Caddy's configuration lists every site
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/caddy/Caddyfile
+    owner: root
+    group: caddy
+    mode: "0640"
+    validate: /usr/bin/caddy validate --adapter caddyfile --config %s
+  notify: Reload Caddy
+
+- name: Caddy runs and starts with the server
+  ansible.builtin.systemd_service:
+    name: caddy
+    enabled: true
+    state: started

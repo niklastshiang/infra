@@ -1,0 +1,1 @@
+a file in a folder without an index page

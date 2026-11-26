@@ -9,11 +9,25 @@ as_admin() {
   VM_USER="$admin" on_machine "$@"
 }
 
+as_root() { # one shell command, as root
+  as_admin "echo '$password' | sudo -S -p '' sh -c \"$1\""
+}
+says() { # says "<expected output>" <shell command as root>
+  [[ "$(as_root "$2" 2> /dev/null)" == "$1" ]]
+}
+
 must() { # must "<what is expected>" <command>…
   local what="$1"
   shift
   "$@" > /dev/null 2>&1 || fail "verify: $what"
   echo "ok   $what" >&2
+}
+
+upload_back() { # tries to copy the site from the server; a write-only account must refuse
+  local to
+  to="$(mktemp -d)"
+  rsync --archive -e "ssh -i $run/key -p $(port) ${ssh_options[*]}" \
+    deploy-site-test@127.0.0.1: "$to/" && [[ -n "$(ls -A "$to")" ]]
 }
 
 must_not() { # must_not "<what is expected>" <command>…
@@ -36,16 +50,12 @@ sshd_setting() { # the value sshd really uses, whatever file it came from
 }
 must "SSH takes no passwords" sshd_setting "passwordauthentication no"
 must "SSH takes keys only" sshd_setting "authenticationmethods publickey"
-must "SSH lets only the listed users in" sshd_setting "allowusers $admin"
+must "SSH lets the admin in" sshd_setting "allowusers $admin"
+must "SSH lets each site's upload account in" sshd_setting "allowusers deploy-site-test"
+must "SSH lets nobody else in" says "3" "sshd -T 2>/dev/null | grep -ci '^allowusers '"
 must "SSH forwards nothing" sshd_setting "allowtcpforwarding no"
 
 # base: firewall, SELinux, time
-as_root() { # one shell command, as root
-  as_admin "echo '$password' | sudo -S -p '' sh -c \"$1\""
-}
-says() { # says "<expected output>" <shell command as root>
-  [[ "$(as_root "$2" 2> /dev/null)" == "$1" ]]
-}
 must "the firewall runs and starts with the server" as_root "systemctl is-active -q firewalld && systemctl is-enabled -q firewalld"
 must "the firewall drops what is not allowed" says "drop" "firewall-cmd --get-default-zone"
 must "the firewall lets in SSH, HTTP and HTTPS (TCP and UDP) only" says "http http3 https ssh" "firewall-cmd --zone=drop --list-services"
@@ -61,6 +71,37 @@ must "updates start at 02:00 UTC" as_root "systemctl show dnf-automatic.timer -p
 must "updates are installed, not only downloaded" as_root "grep -qx 'apply_updates = yes' /etc/dnf/automatic.conf"
 must "all updates are installed, not only security fixes" as_root "grep -qx 'upgrade_type = default' /etc/dnf/automatic.conf"
 must "the server reboots when an update needs it" as_root "grep -qx 'reboot = when-needed' /etc/dnf/automatic.conf"
+
+# deploy: one upload account per site
+upload() { # upload <folder> <account> <path on the server>
+  rsync --archive --delete --checksum \
+    -e "ssh -i $run/key -p $(port) ${ssh_options[*]}" "$1" "$2@127.0.0.1:$3"
+}
+must "the upload account writes its site with rsync" upload tests/vm/site/ deploy-site-test ""
+must "the upload reached the site's folder" as_root "test -f /srv/www/site.test/index.html"
+must "the second site has an upload account of its own" upload tests/vm/site/ deploy-other-test ""
+must "every uploaded file has the SELinux label Caddy may read" says "" "find /srv/www ! -type l ! -context '*:httpd_sys_content_t:*'"
+must_not "the upload account gets no shell" VM_USER=deploy-site-test on_machine true
+must_not "the upload account cannot write outside its folder" upload tests/vm/site/404.html deploy-site-test ../other.test/escaped.html
+must "nothing arrived outside its folder" as_root "test ! -e /srv/www/other.test/escaped.html"
+must_not "the upload account cannot read its folder back" upload_back
+must "the key carries restrict and the forced command" as_root "grep -q '^command=\\\"/usr/bin/rrsync -wo /srv/www/site.test/\\\",restrict ' /home/deploy-site-test/.ssh/authorized_keys"
+
+# web: Caddy and the sites
+must "Caddy runs and starts with the server" as_root "systemctl is-active -q caddy && systemctl is-enabled -q caddy"
+must "SELinux confines Caddy" says "httpd_t" "ps -o label= -C caddy | cut -d: -f3"
+must "Caddy is the version of ADR 0003 or newer" as_root "rpm -q caddy | grep -Eq '^caddy-2\\.(1[1-9]|[2-9][0-9])\\.'"
+as_root "cat /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt" > "$run/root.crt"
+site_check() {
+  uv run --locked python scripts/site_check.py tests/vm/expect.json --connect 127.0.0.1 \
+    --http-port "$(port 80)" --https-port "$(port 443)" --cafile "$run/root.crt" --min-cert-days 0
+}
+if ! site_check >&2; then fail "verify: a site does not answer as tests/vm/expect.json says"; fi
+echo "ok   both sites answer as tests/vm/expect.json says" >&2
+listing="$(curl --silent --cacert "$run/root.crt" --resolve "site.test:$(port 443):127.0.0.1" \
+  --output /dev/null --write-out '%{http_code}' "https://site.test:$(port 443)/listing/")"
+[[ "$listing" == 404 ]] || fail "verify: a folder without an index page answers $listing, expected 404"
+echo "ok   a folder without an index page is not listed" >&2
 
 # base: SSH, measured from outside. Last of all checks: ssh-audit opens many connections, and
 # sshd then keeps this address out for a short while (PerSourcePenalties).

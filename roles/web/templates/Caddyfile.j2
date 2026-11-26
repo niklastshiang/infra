@@ -1,0 +1,81 @@
+# Written by the infra repository (roles/web) from the list of sites. Changes made here by
+# hand are overwritten.
+
+{
+	# HTTP answers with a 301 below; Caddy's own redirect would be a 308.
+	auto_https disable_redirects
+{% if web_tls_internal %}
+	local_certs
+{% endif %}
+{% if web_acme_ca %}
+	acme_ca {{ web_acme_ca }}
+{% endif %}
+}
+
+(tls_profile) {
+	tls {
+		protocols tls1.2 tls1.3
+		ciphers {{ web_tls_ciphers | join(' ') }}
+		curves {{ web_tls_curves | join(' ') }}
+	}
+}
+
+http:// {
+	header -Server
+	redir https://{host}{uri} 301
+}
+{% for site in sites %}
+
+# {{ site.domain }}
+
+(site{{ loop.index }}_headers) {
+	header {
+		-Server
+		Strict-Transport-Security "{{ web_hsts[site.hsts | default('trial')] }}"
+		Content-Security-Policy "{{ site.csp | default(web_default_csp) }}"
+{% for name, value in web_headers.items() %}
+		{{ name }} "{{ value }}"
+{% endfor %}
+	}
+}
+
+{{ site.domain }} {
+	import tls_profile
+	import site{{ loop.index }}_headers
+	root * {{ web_root }}/{{ site.domain }}
+	encode zstd gzip
+{% for redirect in site.redirects | default([]) %}
+{% set from = redirect.from | regex_replace('/$', '') %}
+	redir {{ from }} {{ redirect.to }} 301
+	redir {{ from }}/ {{ redirect.to }} 301
+{% endfor %}
+{% if site.immutable | default([]) %}
+	@immutable path {{ site.immutable | join(' ') }}
+	header @immutable Cache-Control "{{ web_cache_immutable }}"
+{% endif %}
+{% if site.short_cache | default([]) %}
+	@short_cache path {{ site.short_cache | join(' ') }}
+	header @short_cache Cache-Control "{{ web_cache_short }}"
+{% endif %}
+	@security_txt path /.well-known/security.txt
+	header @security_txt Content-Type "text/plain; charset=utf-8"
+	file_server
+	handle_errors 404 {
+		import site{{ loop.index }}_headers
+{% for page in (site.error_pages | default([])) | sort(attribute='path', reverse=true) %}
+		handle {{ page.path }}* {
+			rewrite * {{ page.page }}
+			file_server
+		}
+{% endfor %}
+	}
+}
+{% for alias in site.aliases | default([]) %}
+
+{{ alias }} {
+	import tls_profile
+	import site{{ loop.index }}_headers
+	redir https://{{ site.domain }}{uri} 301
+}
+{% endfor %}
+{% endfor %}

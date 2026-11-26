@@ -1,5 +1,29 @@
 ---
 # What the machine test sets instead of the real servers' values. None of it is a secret:
-# the machine lives for one test.
+# the machine lives for one test. vm_key is the public key made for that run (scripts/vm.sh).
 base_admin_user: admin
 base_admin_password: only-for-the-test-machine
+base_admin_keys: ["{{ vm_key }}"]
+
+# Certificates from Caddy's own CA, so the test never asks Let's Encrypt.
+web_tls_internal: true
+
+# One site that uses everything an entry can say. Its files are tests/vm/site/, what it has
+# to answer is tests/vm/expect.json.
+sites:
+  - domain: site.test
+    aliases: [www.site.test]
+    deploy_key: "{{ vm_key }}"
+    redirects:
+      - { from: /now, to: /jetzt/ }
+      - { from: /rss.xml, to: /blog/index.xml }
+      - { from: /de, to: / }
+    error_pages:
+      - { path: /en/, page: /en/404.html }
+      - { path: /, page: /404.html }
+    immutable: ["/css/site.min.*.css", "*_hu_*"]
+    short_cache: ["/fonts/*"]
+  - domain: other.test
+    deploy_key: "{{ vm_key }}"
+    hsts: full
+    csp: "default-src 'none'; media-src 'self'; style-src 'self'"

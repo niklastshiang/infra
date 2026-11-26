@@ -123,7 +123,7 @@ For every site Caddy does the following.
 
 - **TLS:** certificates come from Let's Encrypt (ZeroSSL as Caddy's fallback) and renew
   themselves. TLS 1.2 and 1.3 only, with the cipher suites and curves of Mozilla's
-  "intermediate" profile set explicitly (the profile's current values: to verify).
+  "intermediate" profile set explicitly (guidelines 6.0, read on 2026-11-26).
 - **HTTP** answers with a 301 to HTTPS.
 - **Headers** on every answer, error pages and redirects included: the seven headers of
   `docs/security-headers.md` in `tshia.ng`. They are the default for every site. A site may
@@ -154,15 +154,21 @@ The configuration is checked with `caddy validate` before Caddy reloads it; an i
 configuration never replaces a working one. On the test machine, Caddy issues its certificates
 from its own internal CA, so the tests never ask Let's Encrypt.
 
-A site's files live in `/srv/www/<domain>/`, labelled for SELinux so that Caddy may read them
-and nothing may execute them (the label and Caddy's SELinux domain from the COPR package: to
-verify). Before the first deploy a site answers with 404.
+A site's files live in `/srv/www/<domain>/`, labelled `httpd_sys_content_t`, which Caddy may
+read. SELinux confines Caddy as `httpd_t`, but only because the role installs the tool that
+sets SELinux labels before it installs Caddy: the COPR package labels its files in its install
+script and skips that silently when the tool is missing (found on 2026-11-26; without it Caddy
+ran unconfined). The machine test checks the domain. Before the first deploy a site answers
+with 404.
 
 ### deploy
 
-- Each site has its own system account, `deploy-<domain with dashes>`. Its key in
+- Each site has its own account, `deploy-<domain with dashes>`, an ordinary user without a
+  password and with its home in `/home` (there SELinux lets sshd read its key). Its key in
   `authorized_keys` carries `restrict` and a forced `rrsync -wo /srv/www/<domain>/`: it can
   write its own web root with rsync and do nothing else.
+- The upload's target is the account and the server with an empty path, `deploy-…@host:`.
+  `rrsync` (rsync 3.5) refuses an absolute path, also `/`.
 - The private key exists only as a secret of the site's repository. The owner creates the pair
   with one documented command; the public key goes into the site's entry.
 - The runbook says what to set in the site's repository: `DEPLOY_SSH_KEY`,

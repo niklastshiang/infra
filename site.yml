@@ -44,3 +44,5 @@
   hosts: webservers
   roles:
     - role: base
+    - role: web
+    - role: deploy

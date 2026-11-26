@@ -59,7 +59,6 @@ ships the CIS Level 2 Server profile.
 | A CIS rule locks the admin out or stops Caddy | High | Hardening runs on the test machine only, after web and deploy; the machine test logs in and fetches a page after remediation |
 | 1 GB of memory is too little for a scan or AIDE | Medium | `hardening-1` measures it on machines with 1, 2 and 4 GB; the result goes into ADR 0001 |
 | The CIS remediation makes the CI run too long | Medium | Measured in `hardening-3`; the CI time limit is set from it, and the image and packages are cached |
-| Caddy from the COPR has no SELinux policy of its own | Medium | `web-2` checks the domain it runs in and labels the web root to match; a finding goes to the owner |
 | A fact about an outside tool in the spec is wrong ("to verify") | Medium | Each is read on the tool's own pages in the task that needs it; a difference changes the spec first |
 | Let's Encrypt's limits during the first real runs | Low | The test machine never asks Let's Encrypt; real runs use its staging service until the audit is green |
 | Telegram is down or the bot is blocked | Low | GitHub's own mail about the failed watcher is the fallback |

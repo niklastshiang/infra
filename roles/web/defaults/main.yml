@@ -1,0 +1,59 @@
+---
+# The sites this server delivers are the list `sites` of the inventory
+# (inventory/group_vars/webservers/sites.yml; SPEC.md, "web"). It has no default here: the
+# roles web, deploy and base all read it, and a server without it is not set up.
+
+# Caddy comes from the Caddy project's COPR repository (ADR 0003). The key is pinned by its
+# fingerprint, read on 2026-11-26; it expires on 2028-10-07.
+web_copr_baseurl: https://download.copr.fedorainfracloud.org/results/@caddy/caddy/epel-10-$basearch/
+web_copr_key: https://download.copr.fedorainfracloud.org/results/@caddy/caddy/pubkey.gpg
+web_copr_key_fingerprint: 4A76 F92F F6D4 0440 F8FC 4F36 C521 91B1 D605 147E
+
+# Each site's files live in a folder named like its domain.
+web_root: /srv/www
+
+# Certificates. The test machine sets web_tls_internal: Caddy's own CA signs them and no
+# outside service is asked. web_acme_ca names another ACME directory than Let's Encrypt's,
+# such as its staging service for the first runs against a real server.
+web_tls_internal: false
+web_acme_ca: ""
+
+# TLS 1.2 and 1.3 with the suites and curves of Mozilla's "intermediate" profile, guidelines
+# 6.0 (https://ssl-config.mozilla.org/guidelines/6.0.json, read on 2026-11-26).
+web_tls_ciphers:
+  - TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
+  - TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+  - TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
+  - TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
+  - TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256
+  - TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256
+web_tls_curves:
+  - x25519mlkem768
+  - x25519
+  - secp256r1
+  - secp384r1
+
+# HSTS in two stages (SPEC.md): a site says `hsts: full` once every subdomain serves HTTPS.
+web_hsts:
+  trial: max-age=300
+  full: max-age=63072000; includeSubDomains; preload
+
+# The headers of every answer (docs/security-headers.md of the website repository). A site
+# may replace the Content-Security-Policy with its own `csp`, and nothing else.
+web_default_csp: >-
+  default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none';
+  form-action 'none'; frame-ancestors 'none'
+web_headers:
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: >-
+    accelerometer=(), autoplay=(), browsing-topics=(), camera=(), display-capture=(),
+    encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(),
+    microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(),
+    screen-wake-lock=(), usb=(), xr-spatial-tracking=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+
+# Files with a hash in their name never change; files a site lists as short_cache may.
+web_cache_immutable: public, max-age=31536000, immutable
+web_cache_short: public, max-age=259200

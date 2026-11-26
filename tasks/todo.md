@@ -86,7 +86,8 @@ files, M three to five.
 
 ## Phase 3: web
 
-- [ ] **web-1: `scripts/site_check.py`, the HTTP part**
+- [x] **web-1: `scripts/site_check.py`, the HTTP part** (2026-11-26; the TLS part of web-3 is
+  in it already)
   - Acceptance: Given a URL and what to expect, it checks status, the headers exactly as
     specified, that no script is allowed beyond the site's own files, redirects with and
     without a trailing slash, the 404 pages, compression, cache headers and the missing `Server`
@@ -96,7 +97,8 @@ files, M three to five.
   - Files: `scripts/site_check.py`, `tests/test_site_check.py`
   - Size: M · Depends on: –
 
-- [ ] **web-2: Caddy serves one site of the list**
+- [x] **web-2: Caddy serves one site of the list** (2026-11-26; Caddy runs as `httpd_t`; a
+  configuration Caddy rejects left the old one in place, tried by hand)
   - Acceptance: Caddy 2.11.9 comes from the COPR with its key checked. A fixture site in
     `/srv/www/<domain>/` is served over HTTPS with a certificate of Caddy's internal CA. SELinux
     stays enforcing; Caddy can read the web root and nothing in it can be executed. The SELinux
@@ -106,7 +108,8 @@ files, M three to five.
   - Files: `roles/web/`, `inventory/group_vars/webservers/sites.yml`, `tests/vm/site/`
   - Size: M · Depends on: base-3
 
-- [ ] **web-3: Headers, HSTS stages and TLS**
+- [x] **web-3: Headers, HSTS stages and TLS** (2026-11-26, built on the spec's assumption that
+  a site's headers live in its entry here; the owner still wants to settle that)
   - Acceptance: Every answer carries the seven headers, a site's own Content-Security-Policy
     replaces the default, `hsts: trial` and `hsts: full` send what the spec says, HTTP answers
     with a 301, and only TLS 1.2 and 1.3 with the suites of Mozilla's "intermediate" profile are
@@ -115,7 +118,8 @@ files, M three to five.
   - Files: `roles/web/`, `scripts/site_check.py`, `tests/test_site_check.py`
   - Size: M · Depends on: web-1, web-2 · Needs from the owner: where a site's headers are kept
 
-- [ ] **web-4: Redirects, error pages, compression, caching, aliases**
+- [x] **web-4: Redirects, error pages, compression, caching, aliases** (2026-11-26, with the
+  fixture sites; tshia.ng's real entry comes with `golive`, it needs the deploy key)
   - Acceptance: The fixture site answers every redirect of its entry with a 301, a missing path
     with status 404 and the right page, `www` with a 301 to the domain, `security.txt` as
     `text/plain; charset=utf-8`, and sends the compression and cache headers of the spec. No
@@ -126,7 +130,8 @@ files, M three to five.
 
 ## Phase 4: deploy
 
-- [ ] **deploy-1: One upload account per site**
+- [x] **deploy-1: One upload account per site** (2026-11-26; the package is `rsync-rrsync`; a
+  port forward is not tried on its own, the key carries `restrict`)
   - Acceptance: `deploy-<domain>` can write its own web root with rsync through its key and do
     nothing else. The name of the package that ships `rrsync` is read first.
   - Verify: machine test: an rsync upload with a test key is served; a shell login, a port
@@ -135,7 +140,7 @@ files, M three to five.
   - Size: M · Depends on: web-2
 
 ### Checkpoint: web and deploy
-- [ ] A fixture site uploaded through its deploy account passes `site_check.py`
+- [x] A fixture site uploaded through its deploy account passes `site_check.py`
 - [ ] The owner has read the Caddyfile the role writes and finds it readable
 - [ ] Review with the owner
 
@@ -235,6 +240,8 @@ files, M three to five.
 ## Phase 8: golive
 
 - [ ] **golive-1: The runbook**
+  - Note: the website's workflow names `user@host:/path/to/webroot/` as `DEPLOY_TARGET`; with
+    `rrsync` it has to be `deploy-tshia-ng@<host>:`, with nothing after the colon.
   - Acceptance: `docs/runbook.md` covers renting a server, the DNS records (A, AAAA, `www`,
     CAA), the secrets file, the first run, a rebuild, adding a site, and the deploy secrets of a
     site's repository.
