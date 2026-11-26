@@ -1,0 +1,47 @@
+# Constraints
+
+Last reviewed: 2026-11-26 by the project owner (Day 1).
+
+Applies to everything in this repository: the Ansible playbooks, roles and inventory, the Python in `scripts/` and `tests/`, and the workflows. `scripts/ai_usage.py` is an unchanged copy from the kickoff plugin: the floor applies to it, lint, format and coverage do not.
+
+## Floor (always enforced, no setup required)
+
+- No new suppression comments: `# noqa` (ruff and ansible-lint), `# type: ignore`, `# pragma: no cover`, `skip_ansible_lint`, `# yamllint disable`, and no `skip_list` or `warn_list` in `.ansible-lint`
+- No task whose failure is switched off: `ignore_errors: true`, `failed_when: false`
+- No unimplemented stubs: `raise NotImplementedError`, an `except` that only passes, work marked as still to do
+- No skipped or deleted tests without a reason in the commit message: `@pytest.mark.skip`, `@pytest.mark.xfail`, `pytest.skip(`, a deleted test file, an assertion removed
+- No secrets in source: tokens and keys only come from the environment or the platform's credential store. This repository holds none at all, so an Ansible Vault file counts as one
+- No build output or large binaries in git: machine images, packages, archives and key files (`.qcow2`, `.iso`, `.img`, `.raw`, `.rpm`, `.tar`, `.tgz`, `.gz`, `.xz`, `.zst`, `.zip`, `.pem`, `.key`) are in `.gitignore`
+- This file does not get weakened to make a change pass
+
+Checked by `uv run --locked python scripts/floor_guard.py` (diff-based, exit 0 clean / 1 violation / 2 guard could not run), ported from the reference in `agent-skills/constraint-driven-development/references/floor-guard.md`.
+
+## Enforced with numbers
+
+| Dimension | Rule | Checked by | Runs at |
+|-----------|------|-----------|---------|
+| Lint | Zero errors | `uv run --locked ruff check .` and `uv run --locked ansible-lint` (profile `production`) | fast, task, full |
+| Format | Zero files needing reformat | `uv run --locked ruff format --check .` | fast, task, full |
+| Floor | Zero floor violations in the diff | `uv run --locked python scripts/floor_guard.py` (CI: `--base` = the state before the push) | fast, task, full |
+| Syntax | The playbook parses | `uv run --locked ansible-playbook --syntax-check site.yml` | task, full |
+| Tests | All tests pass | `uv run --locked pytest -q` | task, full |
+| Coverage | Line coverage >= 95 % of the Python in `scripts/` | `uv run --locked pytest -q --cov --cov-fail-under=95` | task, full |
+| Version | The version is an integer and the same everywhere it appears | a test in the suite | task, full |
+| Secrets | No secrets anywhere in the git history | `gitleaks git . --redact --no-banner` | full (CI) |
+
+Reasons:
+- **Coverage 95 %** (2026-11-26): the owner's number, the one Stickler stands at (ADR 0007). Ansible has no line coverage; the roles are checked by lint, the syntax check and, from the spec on, a run against a fresh machine.
+- **Violations block:** `.githooks/pre-commit` runs `scripts/check.sh task`; a red check prevents the commit. CI runs `scripts/check.sh full` on every push and pull request.
+- **Time budget:** `fast` < 20 s, `task` < 60 s.
+
+## Measured, not yet enforced
+
+| Metric | Today | Direction |
+|--------|-------|-----------|
+| The finished server against CIS Level 2 Server, ssh-audit, Lynis, Mozilla Observatory and securityheaders.com (ADR 0006) | no server yet | every check enforced in `full` or in the command itself, from the spec on |
+| Files a run fetches that are pinned by version but not by hash | 1 (the collection `ansible.posix`) | 0 |
+
+## Exceptions
+
+| ID | Rule | Path | Reason | Owner | Expires |
+|----|------|------|--------|-------|---------|

@@ -1,0 +1,25 @@
+# infra
+
+Sets up the web server for tshia.ng and its static sites with one command.
+
+Read CONSTRAINTS.md before writing code. Do not weaken it to make a change pass.
+
+- Intent: docs/intent/webserver.md (confirmed by the owner on 2026-11-26). There is no spec yet; it is the next step.
+- Specification: SPEC.md (living document; when a decision changes, update SPEC.md first)
+- Plan and tasks: tasks/plan.md, tasks/todo.md. A task is named by its module and a number within it (`<module>-3`), a checkpoint by its module; there is no counter for the whole project.
+- Decisions: docs/adr/ (Day 1 decisions: ADR 0001 to 0007, 2026-11-26). ADR 0001, the hosting provider, is still open.
+- Working rules: the `house-rules` skill of the `kickoff` plugin; this file and the ADRs win over it.
+- Languages: code, comments, docs and commit messages in English. Talk to the owner in German.
+- Stack: Ansible, AlmaLinux 10 (Rocky Linux 10 as an equal replacement) and Caddy (ADR 0002). Versions: ansible-core 2.22.0, ansible-lint 26.11.1, collection ansible.posix 2.2.2, Python 3.15 and uv 0.13.10 on the control computer; AlmaLinux 10.3 and Caddy 2.11.9 from the COPR `@caddy/caddy` on the server, checked on 2026-11-26; checked again before every release, an update is its own commit (ADR 0003).
+- Toolchain: uv is the only tool the computer needs (on the owner's Fedora Atomic it comes from Homebrew; nothing is layered onto the host). `uv sync --locked` installs Python 3.15 and the pinned tools into `.venv/`, then `uv run --locked ansible-galaxy collection install -r requirements.yml` puts the collection into `.ansible/`. Start every tool with `uv run`.
+- Security: the server has to pass CIS Level 2 Server and the other checks of ADR 0006. A CIS rule passes or has a written exception with its reason; never add an exception without the owner.
+- The repository is private and becomes public later (ADR 0004): write every commit as if it were public.
+- Checks: `scripts/check.sh fast` after every change (< 20 s), `scripts/check.sh task` before every commit (< 60 s; also the pre-commit hook), `scripts/check.sh full` in CI. Enable the hook in every clone: `git config core.hooksPath .githooks`.
+- Start of a session: `git fetch`, then see how far the checkout is behind its remote branch and `main`, and whether `main` is green (`gh run list --branch main --limit 1`). Write specs, plans and task lists only on a current checkout.
+- Run the real program: `uv run ansible-playbook site.yml`. On Day 1 the inventory is empty and the run ends with "no hosts matched".
+- Large features: an interview first (`interview-me`), its result in `docs/intent/<feature>.md` from `docs/intent/0000-template.md`, confirmed by the owner before the spec.
+- Lessons: before every release, read the commits since the one named in `docs/lessons.md` for work that was done twice, and write one entry per finding. A lesson seen a second time becomes a rule in this file.
+- Usage per device: at the end of every session that commits and before every release, `python3 scripts/ai_usage.py --record <device>` (a short name of one's own, never the host's); `docs/usage/<device>.json` goes into that commit. `--summary` adds up every device for the README.
+- Releases are numbered 1, 2, 3 … (+1 per release, every release counts, fixes included). Each release publishes how the project was made (who wrote the code, who decided, which guardrails held, what the AI cost).
+- Facts about outside projects (maintenance, licence, versions, platform rules) come from the web on the day they are written down, with that date.
+- Secrets (none in this repository, not even encrypted; the owner's SSH keys under `~/.ssh/`; where the tokens for mail or Telegram live is decided in the spec and named here then): never `source`, `cat` or print them, never print raw API responses, never put them into a subagent's brief. Check them only by metadata or a silent pattern match.

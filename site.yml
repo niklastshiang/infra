@@ -1,0 +1,9 @@
+---
+# The one command: uv run ansible-playbook site.yml
+# On Day 1 it only checks that every server answers; the roles come with the spec.
+- name: Set up the web servers
+  hosts: webservers
+  gather_facts: false
+  tasks:
+    - name: Check that the server answers
+      ansible.builtin.ping:

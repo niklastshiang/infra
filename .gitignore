@@ -1,0 +1,26 @@
+# Tools and caches
+.venv/
+.ansible/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Reports of scans against a server
+reports/
+
+# Never in git: machine images, packages, archives, key files (CONSTRAINTS.md)
+*.qcow2
+*.iso
+*.img
+*.raw
+*.rpm
+*.tar
+*.tgz
+*.gz
+*.xz
+*.zst
+*.zip
+*.pem
+*.key

@@ -1,0 +1,6 @@
+---
+# The strictest profile: everything a role needs to be published.
+profile: production
+exclude_paths:
+  - .venv/
+  - .ansible/

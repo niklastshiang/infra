@@ -1,0 +1,67 @@
+# ADR 0003: Versions
+
+- Status: accepted
+- Date: 2026-11-26
+- Decided by: owner
+
+## Context
+
+The owner's principle: the newest stable release that every core dependency supports, checked on
+the web on Day 1. The stack is Ansible, AlmaLinux 10 (or Rocky Linux 10) and Caddy
+([ADR 0002](0002-stack.md)). Caddy is not in the base system of AlmaLinux 10, and two package
+sources exist for it.
+
+## Options
+
+Every component has one newest stable release; only Caddy's source was a choice.
+
+- Caddy 2.11.9 from the Caddy project's COPR repository `@caddy/caddy`: the way Caddy's own
+  documentation names for RHEL systems. The build for `epel-10` succeeded on 2026-11-19 and the
+  repository is signed (`gpgcheck=1`).
+- Caddy 2.10.2 from EPEL 10: maintained by Fedora packagers and more conservative, but one minor
+  release behind. This would deviate from the principle.
+
+## Decision
+
+"Passt, Caddy 2.11.9 aus dem COPR." The versions:
+
+| Component | Version | Released |
+|---|---|---|
+| AlmaLinux | 10.3 | 2026-11-16 |
+| Python on the server | 3.12.16 (ships with AlmaLinux 10.3) | – |
+| ansible-core | 2.22.0 | 2026-11-02 |
+| Python on the control computer | 3.15 | 3.15.2 on 2026-11-26 |
+| ansible-lint | 26.11.1 | 2026-11-25 |
+| Collection `ansible.posix` | 2.2.2 | – |
+| uv | 0.13.10 | – |
+| Caddy | 2.11.9, COPR `@caddy/caddy` | 2026-11-05 |
+
+`ansible-core` with single collections, not the `ansible` package 15.0.0: that one brings more
+than a hundred collections, and this repository needs one.
+
+## Consequences
+
+- uv pins Python, ansible-core and ansible-lint in the repository (`pyproject.toml`, `uv.lock`,
+  `.python-version`); the collection is pinned in `requirements.yml`.
+- The roles enable the COPR repository with its GPG key and install Caddy from it.
+- ansible-core 2.22.0 needs Python 3.13 or newer on the control computer (PyPI). That it supports
+  3.13 to 3.15 there and 3.9 to 3.15 on the server comes from endoflife.date; the official support
+  matrix answered with HTTP 429 on 2026-11-26 and has to be read before the first release.
+- The versions are checked again before every release; an update is its own commit.
+
+## Sources
+
+All read on 2026-11-26.
+
+- https://pypi.org/project/ansible-core/2.22.0/
+- https://pypi.org/project/ansible-lint/26.11.1/
+- https://pypi.org/project/ansible/15.0.0/
+- https://endoflife.date/ansible-core
+- https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/ansible/posix/
+- https://wiki.almalinux.org/release-notes/10.3.html
+- https://repo.almalinux.org/almalinux/10/BaseOS/x86_64/os/Packages/
+- https://endoflife.date/api/python.json
+- https://caddyserver.com/docs/install
+- https://github.com/caddyserver/caddy/releases/tag/v2.11.9
+- https://copr.fedorainfracloud.org/api_3/monitor?ownername=@caddy&projectname=caddy
+- https://packages.fedoraproject.org/pkgs/caddy/caddy/

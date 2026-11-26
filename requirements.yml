@@ -1,0 +1,6 @@
+---
+# Collections beside ansible-core, pinned (ADR 0003). Install with:
+#   uv run ansible-galaxy collection install -r requirements.yml
+collections:
+  - name: ansible.posix
+    version: 2.2.2

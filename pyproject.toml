@@ -1,0 +1,44 @@
+[project]
+name = "infra"
+version = "0" # sequential: +1 with every release (principle "Release numbering")
+description = "Sets up the web server for tshia.ng and its static sites with one command"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+readme = "README.md"
+requires-python = ">=3.13,<3.16" # what ansible-core 2.22 supports on the control computer (ADR 0003)
+
+# Exact versions: the newest stable releases on 2026-11-26 (ADR 0003). An update is its own commit.
+[dependency-groups]
+dev = [
+    "ansible-core==2.22.0",
+    "ansible-lint==26.11.1",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.6",
+]
+
+[tool.uv]
+package = false # nothing to install: the repository is run, not imported
+required-version = "==0.13.10"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+# An unchanged copy from the kickoff plugin; it follows that plugin's rules (CONSTRAINTS.md).
+extend-exclude = ["scripts/ai_usage.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+faulthandler_timeout = 60 # a hanging test prints its stack
+
+# Coverage counts the repository's own Python. scripts/ai_usage.py is an unchanged copy from the
+# kickoff plugin and is left out (CONSTRAINTS.md).
+[tool.coverage.run]
+source = ["scripts"]
+omit = ["scripts/ai_usage.py"]
+
+[tool.coverage.report]
+show_missing = true
