@@ -1,0 +1,6 @@
+# Written by the infra repository (roles/base). Changes made here by hand are overwritten.
+[Timer]
+# The empty line drops the package's own time (06:00 with up to an hour of delay).
+OnCalendar=
+OnCalendar=*-*-* {{ base_updates_time }} UTC
+RandomizedDelaySec={{ base_updates_delay }}

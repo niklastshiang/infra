@@ -39,6 +39,29 @@ must "SSH takes keys only" sshd_setting "authenticationmethods publickey"
 must "SSH lets only the listed users in" sshd_setting "allowusers $admin"
 must "SSH forwards nothing" sshd_setting "allowtcpforwarding no"
 
+# base: firewall, SELinux, time
+as_root() { # one shell command, as root
+  as_admin "echo '$password' | sudo -S -p '' sh -c \"$1\""
+}
+says() { # says "<expected output>" <shell command as root>
+  [[ "$(as_root "$2" 2> /dev/null)" == "$1" ]]
+}
+must "the firewall runs and starts with the server" as_root "systemctl is-active -q firewalld && systemctl is-enabled -q firewalld"
+must "the firewall drops what is not allowed" says "drop" "firewall-cmd --get-default-zone"
+must "the firewall lets in SSH, HTTP and HTTPS (TCP and UDP) only" says "http http3 https ssh" "firewall-cmd --zone=drop --list-services"
+must "the firewall has no further open port" says "" "firewall-cmd --zone=drop --list-ports"
+must "SELinux is enforcing" says "Enforcing" "getenforce"
+must "SELinux stays enforcing after a reboot" as_root "grep -qx SELINUX=enforcing /etc/selinux/config"
+must "the clock is kept by chrony" as_root "systemctl is-active -q chronyd && systemctl is-enabled -q chronyd"
+must "the clock is UTC" says "UTC" "timedatectl show -p Timezone --value"
+
+# base: automatic updates
+must "the update timer runs and starts with the server" as_root "systemctl is-active -q dnf-automatic.timer && systemctl is-enabled -q dnf-automatic.timer"
+must "updates start at 02:00 UTC" as_root "systemctl show dnf-automatic.timer -p TimersCalendar | grep -q 'OnCalendar=\\*-\\*-\\* 02:00:00 UTC'"
+must "updates are installed, not only downloaded" as_root "grep -qx 'apply_updates = yes' /etc/dnf/automatic.conf"
+must "all updates are installed, not only security fixes" as_root "grep -qx 'upgrade_type = default' /etc/dnf/automatic.conf"
+must "the server reboots when an update needs it" as_root "grep -qx 'reboot = when-needed' /etc/dnf/automatic.conf"
+
 # base: SSH, measured from outside. Last of all checks: ssh-audit opens many connections, and
 # sshd then keeps this address out for a short while (PerSourcePenalties).
 ssh_audit="$(uv run --locked ssh-audit --no-colors -p "$(port)" 127.0.0.1 2>&1 || true)"

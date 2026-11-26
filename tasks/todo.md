@@ -61,14 +61,16 @@ files, M three to five.
   - Files: `roles/base/`, `pyproject.toml`, `uv.lock`, `scripts/vm.sh`
   - Size: S · Depends on: base-1
 
-- [ ] **base-3: Firewall, SELinux and time**
+- [x] **base-3: Firewall, SELinux and time** (2026-11-26; checked on the machine itself, as the
+  test machine's network shows only its SSH port to the outside)
   - Acceptance: Only 22/tcp, 80/tcp, 443/tcp and 443/udp answer, over IPv4 and IPv6; SELinux
     is enforcing; `chrony` runs and the clock is UTC.
   - Verify: machine test: a port scan from outside, `getenforce`, `timedatectl`.
   - Files: `roles/base/`, `requirements.yml`
   - Size: S · Depends on: base-1
 
-- [ ] **base-4: Automatic updates with a reboot at night**
+- [x] **base-4: Automatic updates with a reboot at night** (2026-11-26; by hand: a triggered
+  run installed all 17 pending updates and rebooted the machine)
   - Acceptance: `dnf-automatic` installs all updates daily and reboots between 02:00 and 03:00
     UTC only when an update needs it. How `dnf-automatic` does this is read on its own pages
     first.
@@ -78,7 +80,7 @@ files, M three to five.
   - Size: S · Depends on: base-1
 
 ### Checkpoint: base
-- [ ] A fresh machine ends with an admin, closed root login, firewall and updates; the second
+- [x] A fresh machine ends with an admin, closed root login, firewall and updates; the second
       run changes nothing
 - [ ] Review with the owner
 

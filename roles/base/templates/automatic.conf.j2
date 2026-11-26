@@ -1,0 +1,19 @@
+# Written by the infra repository (roles/base). Changes made here by hand are overwritten.
+# The options are those of dnf-automatic 4.20 (its own /etc/dnf/automatic.conf, read 2026-11-26).
+
+[commands]
+# All updates, not only security fixes: a server that is one bug-fix release behind is
+# not what the distribution tests.
+upgrade_type = default
+random_sleep = 0
+network_online_timeout = 60
+systemd_inhibit = yes
+download_updates = yes
+apply_updates = yes
+# The timer starts the run at night, so a reboot it needs falls into the night as well.
+reboot = when-needed
+reboot_command = "shutdown -r +1 'Rebooting after automatic updates'"
+
+[emitters]
+# To the journal; the watcher reports a failed run (SPEC.md, "watch").
+emit_via = stdio

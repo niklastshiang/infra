@@ -31,3 +31,15 @@ base_ssh_macs:
   - hmac-sha2-512-etm@openssh.com
   - hmac-sha2-256-etm@openssh.com
   - umac-128-etm@openssh.com
+
+# What the firewall lets in; everything else is dropped. http3 is 443/udp.
+base_firewall_services:
+  - ssh
+  - http
+  - https
+  - http3
+
+# When the daily update run starts (UTC), and how much later at most. A reboot follows the
+# run directly, so it falls between 02:00 and 03:00 UTC.
+base_updates_time: "02:00"
+base_updates_delay: 15m

@@ -1,0 +1,29 @@
+---
+- name: The firewall is installed
+  ansible.builtin.dnf:
+    name: firewalld
+    state: present
+
+# Written before the firewall first starts: it never runs with a zone that lets less or more in.
+- name: The firewall drops everything that is not allowed
+  ansible.builtin.lineinfile:
+    path: /etc/firewalld/firewalld.conf
+    regexp: "^DefaultZone="
+    line: DefaultZone=drop
+  notify: Reload firewalld
+
+- name: The firewall lets in SSH, HTTP and HTTPS
+  ansible.posix.firewalld:
+    zone: drop
+    service: "{{ item }}"
+    permanent: true
+    immediate: true
+    offline: true
+    state: enabled
+  loop: "{{ base_firewall_services }}"
+
+- name: The firewall runs and starts with the server
+  ansible.builtin.systemd_service:
+    name: firewalld
+    enabled: true
+    state: started

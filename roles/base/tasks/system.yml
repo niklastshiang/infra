@@ -1,0 +1,22 @@
+---
+- name: SELinux is enforcing, now and after a reboot
+  ansible.posix.selinux:
+    policy: targeted
+    state: enforcing
+
+- name: The time service is installed
+  ansible.builtin.dnf:
+    name: chrony
+    state: present
+
+- name: The time service runs and starts with the server
+  ansible.builtin.systemd_service:
+    name: chronyd
+    enabled: true
+    state: started
+
+- name: The server's clock is UTC
+  ansible.builtin.file:
+    src: ../usr/share/zoneinfo/UTC
+    dest: /etc/localtime
+    state: link
