@@ -27,10 +27,11 @@ Checked by `uv run --locked python scripts/floor_guard.py` (diff-based, exit 0 c
 | Tests | All tests pass | `uv run --locked pytest -q` | task, full |
 | Coverage | Line coverage >= 95 % of the Python in `scripts/` | `uv run --locked pytest -q --cov --cov-fail-under=95` | task, full |
 | Version | The version is an integer and the same everywhere it appears | a test in the suite | task, full |
+| Machine | Against a fresh AlmaLinux 10.3 machine the command ends without a failure, and a second run changes nothing | `scripts/vm.sh run` | full |
 | Secrets | No secrets anywhere in the git history | `gitleaks git . --redact --no-banner` | full (CI) |
 
 Reasons:
-- **Coverage 95 %** (2026-11-26): the owner's number, the one Stickler stands at (ADR 0007). Ansible has no line coverage; the roles are checked by lint, the syntax check and, from the spec on, a run against a fresh machine.
+- **Coverage 95 %** (2026-11-26): the owner's number, the one Stickler stands at (ADR 0007). Ansible has no line coverage; the roles are checked by lint, the syntax check and the machine test.
 - **Violations block:** `.githooks/pre-commit` runs `scripts/check.sh task`; a red check prevents the commit. CI runs `scripts/check.sh full` on every push and pull request.
 - **Time budget:** `fast` < 20 s, `task` < 60 s.
 

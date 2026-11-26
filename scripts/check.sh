@@ -41,7 +41,8 @@ task() {
 }
 
 full() {
-  # No slow checks yet: the run against a fresh machine comes with the spec (ADR 0007).
+  # The machine test: the command twice against a fresh AlmaLinux machine (ADR 0007, 0008).
+  scripts/vm.sh run
   if [[ -n "${BASE:-}" && "$BASE" != 0000000000000000000000000000000000000000 ]]; then
     "${floor_guard[@]}" --base "$BASE"
   fi

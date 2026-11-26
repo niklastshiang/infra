@@ -13,12 +13,17 @@ jobs:
   check:
     # One job, on Linux: the command is only ever started from a Linux computer (ADR 0007).
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0 # the floor guard compares against the state before the push
+      - name: Let every user open /dev/kvm, for the test machine (ADR 0008)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.13.10" # the same as required-version in pyproject.toml
@@ -26,7 +31,7 @@ jobs:
         run: |
           uv sync --locked
           uv run --locked ansible-galaxy collection install -r requirements.yml
-      - name: Lint, format, floor guard, tests with coverage
+      - name: Lint, format, floor guard, tests with coverage, the machine test
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: scripts/check.sh full

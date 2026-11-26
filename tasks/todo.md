@@ -26,11 +26,8 @@ files, M three to five.
   - Files: `scripts/vm.sh`, `tests/vm/`, `.gitignore`, `docs/adr/0006-security-baseline.md`
   - Size: M · Depends on: harness-1
 
-- [ ] **harness-3: The machine test in the `full` tier**
-  - Progress (2026-11-26): `scripts/vm.sh run` and `scripts/run_result.py` with its tests are
-    there and green on the owner's computer. Still to do: `scripts/check.sh full` and CI run it
-    (with the udev rule for `/dev/kvm` and a longer time limit), and the try with a task that
-    always reports "changed".
+- [x] **harness-3: The machine test in the `full` tier** (2026-11-26; the counter-proof turned
+  the run red)
   - Acceptance: `scripts/vm.sh run` runs `site.yml` twice against a fresh machine and fails when
     the first run fails or the second reports a change. `scripts/check.sh full` and CI run it.
     The part that reads Ansible's result is Python with tests.
