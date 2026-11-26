@@ -4,7 +4,7 @@ Sets up the web server for tshia.ng and its static sites with one command.
 
 Read CONSTRAINTS.md before writing code. Do not weaken it to make a change pass.
 
-- Intent: docs/intent/webserver.md (confirmed by the owner on 2026-11-26). There is no spec yet; it is the next step.
+- Intent: docs/intent/webserver.md (confirmed by the owner on 2026-11-26).
 - Specification: SPEC.md (living document; when a decision changes, update SPEC.md first)
 - Plan and tasks: tasks/plan.md, tasks/todo.md. A task is named by its module and a number within it (`<module>-3`), a checkpoint by its module; there is no counter for the whole project.
 - Decisions: docs/adr/ (Day 1 decisions: ADR 0001 to 0007, 2026-11-26). ADR 0001, the hosting provider, is still open.

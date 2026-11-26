@@ -1,0 +1,388 @@
+# Spec: infra, the web server for tshia.ng (V1)
+
+Status: approved by the owner on 2026-11-26, with the open questions at the end.
+
+Sources: the confirmed intent ([docs/intent/webserver.md](docs/intent/webserver.md)), ADR 0001 to
+0007 in [docs/adr/](docs/adr/), and three files of the website repository `tshia.ng`:
+`docs/security-headers.md`, `docs/redirects.md` and the deploy job in
+`.github/workflows/site.yml`.
+
+Where this spec states something about an outside tool that was not checked on its own pages
+yet, it says "to verify". Each of these is settled in the plan or in the task that needs it,
+with a source and a date.
+
+## Objective
+
+One command turns a freshly rented VPS into the finished web server for tshia.ng, and the same
+command brings an existing server back in line. The owner is the only operator. Claude writes
+and maintains the configuration; the owner reads it, decides, and starts every run against the
+real server.
+
+V1 is done when tshia.ng is online over HTTPS from this server, the website repository deploys
+to it on every push to `main`, and every check in *Success Criteria* is green.
+
+What the owner can do with V1:
+
+1. **Set up:** rent a server, enter its address, run the command.
+2. **Rebuild:** do the same on another server and move DNS. Nothing on the old server is needed.
+3. **Add a site:** add one entry to the list of sites and a DNS record, run the command.
+4. **Know:** get a message when a site is down, a certificate is about to expire, or the server
+   needs attention.
+
+## Tech Stack
+
+Decided in ADR 0002 and 0003, checked on 2026-11-26.
+
+| Component | Version |
+|---|---|
+| AlmaLinux (Rocky Linux 10 as an equal replacement) | 10.3 |
+| Caddy, from the COPR `@caddy/caddy` | 2.11.9 |
+| ansible-core | 2.22.0 |
+| Collection `ansible.posix` | 2.2.2 |
+| ansible-lint | 26.11.1 |
+| Python on the control computer, uv | 3.15, 0.13.10 |
+| OpenSCAP with `scap-security-guide` (from AlmaLinux) | 1.4.6, 0.1.82 |
+| ssh-audit, Lynis | 3.9.0, 3.1.7 |
+
+New in this spec, each to be pinned when its task starts: QEMU for the test machine, and the
+official AlmaLinux 10.3 "GenericCloud" image, pinned by its checksum.
+
+## Modules
+
+One spec, eight modules. A task is named by its module and a number (`web-3`).
+
+| Module | Responsibility | Depends on |
+|---|---|---|
+| `harness` | A throwaway AlmaLinux 10.3 machine to run the command against, on the owner's computer and in CI | – |
+| `base` | The admin user, SSH, firewall, time, automatic updates with a reboot at night | harness |
+| `web` | Caddy, the list of sites, TLS, headers, redirects, compression, caching, error pages | base |
+| `deploy` | One restricted upload account per site, and what the site's repository needs to use it | web |
+| `hardening` | CIS Level 2 Server: remediation, the scan, the written exceptions | base |
+| `audit` | The checks after every run: CIS scan, ssh-audit, Lynis, the HTTP and TLS checks | web, hardening |
+| `watch` | Messages about outages, certificates and the server's state | web |
+| `golive` | The runbook, the first real server, tshia.ng online, release 1 | all |
+
+Build order: harness → base → web → deploy → hardening → audit → watch → golive.
+
+## What the server does
+
+### The command
+
+`uv run ansible-playbook site.yml -K` is the whole interface. It asks for the admin's password
+(`-K`), sets the server up, runs the audit, and ends red when a check fails.
+
+- The first run on a fresh server and every later run are the same command. On a fresh server
+  it logs in the way the provider set the server up (root with the owner's SSH key), creates
+  the admin user and closes the root login. Later runs log in as the admin.
+- A second run directly after a first one changes nothing (`changed=0`).
+- The servers are listed in `inventory/hosts.yml`. A server's address is public through DNS
+  anyway and is committed.
+
+### base
+
+- **Admin user:** one user for the owner, login by SSH key only. `sudo` asks for the user's
+  password; there is no `NOPASSWD` (CIS). The password is the owner's and is typed at each run.
+- **SSH:** port 22, keys only, no root login, only the admin and the upload accounts may log
+  in, only current algorithms (measured by ssh-audit).
+- **Firewall:** `firewalld` lets in SSH (22/tcp), HTTP (80/tcp) and HTTPS (443/tcp and
+  443/udp for HTTP/3), over IPv4 and IPv6. Everything else is dropped.
+- **SELinux** stays enforcing.
+- **Time:** `chrony`, the server's clock in UTC.
+- **Updates:** `dnf-automatic` installs all updates daily, Caddy's from the COPR included
+  (decided by the owner on 2026-11-26: a security fix does not wait for a commit). The version
+  in ADR 0003 is the one the server starts with; the audit records the one that runs.
+  When an update needs a reboot, the server reboots between 02:00 and 03:00 UTC. Minor
+  releases of AlmaLinux (10.4 and later) arrive the same way.
+
+### web
+
+The sites are a list in `inventory/group_vars/webservers/sites.yml`. One entry:
+
+```yaml
+sites:
+  - domain: tshia.ng
+    aliases: [www.tshia.ng]          # answer with a 301 to the domain
+    deploy_key: "ssh-ed25519 AAAA… deploy@tshia.ng"   # a public key, not a secret
+    redirects:
+      - { from: /now, to: /jetzt/ }
+      - { from: /tools, to: /werkzeuge/ }
+      - { from: /book, to: /projekte/ }
+      - { from: /rss.xml, to: /blog/index.xml }
+      - { from: /atom.xml, to: /blog/index.xml }
+      - { from: /de, to: / }
+    error_pages:
+      - { path: /en/, page: /en/404.html }
+      - { path: /, page: /404.html }
+    csp: "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    immutable: ["/css/site.min.*.css", "*_hu_*"]   # a year, immutable
+    short_cache: ["/fonts/*"]                       # a few days
+```
+
+For every site Caddy does the following.
+
+- **TLS:** certificates come from Let's Encrypt (ZeroSSL as Caddy's fallback) and renew
+  themselves. TLS 1.2 and 1.3 only, with the cipher suites and curves of Mozilla's
+  "intermediate" profile set explicitly (the profile's current values: to verify).
+- **HTTP** answers with a 301 to HTTPS.
+- **Headers** on every answer, error pages and redirects included: the seven headers of
+  `docs/security-headers.md` in `tshia.ng`. They are the default for every site. A site may
+  replace the `Content-Security-Policy` with its own, and nothing else.
+- **Scripts:** the default policy allows none. A site's own policy may allow scripts from the
+  site itself (`script-src 'self'`) and nothing wider: no inline script, no `eval`, no other
+  host. The owner, on 2026-11-26: tshia.ng gets one script, the tab prank of
+  disable-javascript.org, which shows visitors who have JavaScript on what a script can do;
+  Stickler's site uses none. A site's own policy also covers audio or video, which the default
+  forbids.
+- **HSTS in two stages,** because `includeSubDomains` and `preload` bind every subdomain:
+  `hsts: trial` sends `max-age=300`, `hsts: full` sends
+  `max-age=63072000; includeSubDomains; preload`. V1 goes online with `trial` and moves to
+  `full` in the `golive` module once the owner has confirmed that every subdomain serves HTTPS.
+- **Redirects:** each `from` matches with and without a trailing slash and answers with a 301.
+- **Error pages:** a missing path answers with status 404 and the page of the longest matching
+  `path`.
+- **Compression:** zstd and gzip for HTML, CSS, SVG, XML and JSON.
+- **Caching:** `Cache-Control: public, max-age=31536000, immutable` for `immutable`, a few
+  days for `short_cache`, no long cache for HTML.
+- **No listing, no version:** no directory listing, no `Server` header.
+- **`/.well-known/security.txt`** is served as `text/plain; charset=utf-8`.
+- **Logs:** Caddy writes no access log (decided by the owner on 2026-11-26). Errors go to the
+  journal. The server therefore stores no visitor's IP address, and nobody can look up later
+  who requested what. The hosting section of the website's privacy statement says so.
+
+The configuration is checked with `caddy validate` before Caddy reloads it; an invalid
+configuration never replaces a working one. On the test machine, Caddy issues its certificates
+from its own internal CA, so the tests never ask Let's Encrypt.
+
+A site's files live in `/srv/www/<domain>/`, labelled for SELinux so that Caddy may read them
+and nothing may execute them (the label and Caddy's SELinux domain from the COPR package: to
+verify). Before the first deploy a site answers with 404.
+
+### deploy
+
+- Each site has its own system account, `deploy-<domain with dashes>`. Its key in
+  `authorized_keys` carries `restrict` and a forced `rrsync -wo /srv/www/<domain>/`: it can
+  write its own web root with rsync and do nothing else.
+- The private key exists only as a secret of the site's repository. The owner creates the pair
+  with one documented command; the public key goes into the site's entry.
+- The runbook says what to set in the site's repository: `DEPLOY_SSH_KEY`,
+  `DEPLOY_KNOWN_HOSTS`, `DEPLOY_TARGET` and the variable `DEPLOY_ENABLED`, as
+  `tshia.ng/.github/workflows/site.yml` expects them.
+
+### hardening
+
+- The measure is the CIS AlmaLinux OS 10 Benchmark v1.0.0, Level 2 Server, as the profile of
+  the `scap-security-guide` that AlmaLinux ships (that the package carries this profile: to
+  verify on the first test machine; if it does not, ADR 0006 is reopened).
+- Remediation comes from that same content, so the rules that are applied and the rules that
+  are measured cannot drift apart. Own tasks only where the content cannot do it.
+- **Exceptions** live in one file, `hardening/exceptions.yml`: the rule's id, the reason, the
+  date and "approved by the owner". The scan runs with exactly these rules switched off. A rule
+  that fails and has no exception fails the run.
+- Expected exceptions, each still to be approved by the owner when the first scan shows it:
+  the separate partitions for `/var`, `/var/tmp`, `/var/log`, `/var/log/audit` and `/home`
+  (a cloud image has one), and sending logs to a remote log host (there is none).
+- `base` and `hardening` must agree: nothing in `hardening` may lock the admin out or close a
+  port that `base` opens.
+
+### audit
+
+The last part of the command. Each check ends the run red when it fails.
+
+| Check | Runs on | Passes when |
+|---|---|---|
+| CIS scan (OpenSCAP) | the server | no rule fails outside `hardening/exceptions.yml` |
+| ssh-audit | the control computer | no failure and no warning |
+| Lynis | the server | no warning; the hardening index is recorded and must not fall |
+| HTTP and TLS check (`scripts/site_check.py`) | the control computer | for every site: the headers exactly as specified on a page, a 404 and a redirect; no script allowed beyond the site's own files (no inline script, no `eval`, no other host); every redirect of the list; the 404 pages; TLS 1.0 and 1.1 refused, 1.2 and 1.3 accepted; HTTP answers 301; compression; cache headers; no `Server` header |
+
+The reports go to `reports/<host>/<date>/` on the control computer. They describe the server
+in detail and are not committed.
+
+Two checks need the public server and outside services, and belong to `golive`: Mozilla
+Observatory (its API from a script: to verify) and securityheaders.com (by hand, the result
+recorded). Goal for both: A+.
+
+### watch
+
+Two watchers, because a server cannot report its own outage.
+
+- **From outside:** a scheduled GitHub Actions workflow in this repository runs
+  `scripts/site_check.py` against every site once an hour and fails when a site does not
+  answer as specified or a certificate has fewer than 14 days left.
+- **On the server:** a timer checks once an hour for failed systemd units, a failed update
+  run, a reboot that is pending for more than a day, a report of changed system files (AIDE),
+  and a disk more than 80 % full.
+
+Both send one message per new problem and one when it is over, to the owner's Telegram through
+a bot (decided by the owner on 2026-11-26). The bot's token and the chat id are secrets (see below). GitHub's own mail about a
+failed scheduled workflow is the fallback when Telegram itself fails.
+
+### Secrets
+
+The repository holds none. V1 has three kinds.
+
+| Secret | Lives |
+|---|---|
+| The admin's password | in the owner's head or password manager; typed at each run |
+| The Telegram bot's token and the chat id | `~/.config/infra/secrets.yml` on the owner's computer (mode 600), read by the command; on the server in a file only root can read; as secrets of this repository for the outside watcher |
+| Each site's private deploy key | as a secret of the site's repository, nowhere else |
+
+Nothing needs a backup: the sites come from their repositories, the certificates are issued
+again, and the configuration is this repository.
+
+## Commands
+
+```sh
+uv sync --locked                                                       # the pinned tools
+uv run --locked ansible-galaxy collection install -r requirements.yml  # the collection
+uv run ansible-playbook site.yml -K                                    # set up and audit the servers
+uv run ansible-playbook site.yml -K --limit <host>                     # one server
+scripts/check.sh fast                                                  # after every change
+scripts/check.sh task                                                  # before every commit
+scripts/check.sh full                                                  # CI: task plus the run against a fresh machine
+scripts/vm.sh up | run | down                                          # the test machine by hand (harness)
+uv run python scripts/site_check.py <url>…                             # the HTTP and TLS check alone
+```
+
+## Project Structure
+
+```
+site.yml                   → the one playbook: base, web, deploy, hardening, watch, audit
+inventory/hosts.yml        → the servers
+inventory/group_vars/webservers/
+                           → sites.yml (the list of sites), and the settings of each role
+roles/<module>/            → one role per module: tasks/, templates/, handlers/, defaults/
+hardening/exceptions.yml   → the CIS exceptions with their reasons
+scripts/                   → check.sh, floor_guard.py, vm.sh, site_check.py, ai_usage.py
+tests/                     → pytest: the Python in scripts/, and tests/vm/ for the test machine
+reports/                   → scan reports of real runs, not in git
+docs/adr/, docs/intent/    → decisions and the intent
+docs/runbook.md            → rent a server, DNS, first run, rebuild, add a site
+.github/workflows/         → check.yml (the tiers), watch.yml (the outside watcher)
+```
+
+## Code Style
+
+Ansible: every module by its full name, every task named as a sentence that says what is true
+afterwards, `state` always written out, a module instead of `command` wherever one exists, and
+a role's variables carry the role's name. A configuration file is checked before it replaces a
+working one.
+
+```yaml
+- name: Caddy's configuration lists every site
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/caddy/Caddyfile
+    owner: root
+    group: caddy
+    mode: "0640"
+    validate: caddy validate --adapter caddyfile --config %s
+  notify: Reload Caddy
+```
+
+Python: as in `scripts/floor_guard.py`, ruff's rules from `pyproject.toml`, types on every
+function, no dependency beyond the standard library unless the owner agrees.
+
+Comments say why, in English. Commit messages in English.
+
+## Testing Strategy
+
+| Level | What | Tier |
+|---|---|---|
+| Lint | ruff, ansible-lint (profile `production`), the floor guard | fast, task, full |
+| Unit | pytest for the Python in `scripts/`, 95 % line coverage | task, full |
+| Syntax | `ansible-playbook --syntax-check site.yml` | task, full |
+| Machine | The command runs twice against a fresh AlmaLinux 10.3 machine: the first run ends green, the second changes nothing, the audit passes, and a fixture site uploaded through its deploy account is served with the right headers, redirects and error pages | full |
+
+- The machine test is the proof that "one command, and the server stands" still holds. It runs
+  in CI on every push, and on the owner's computer with the same script.
+- Whether GitHub's runners can start a virtual machine for a private repository is the first
+  task (`harness-1`, a spike). If they cannot, the machine test runs on the owner's computer
+  and becomes a gate before every run against the real server; the owner decides then.
+- A role is written test first: the check that fails on the fresh machine comes before the
+  task that makes it pass.
+- Nothing is tried on the real server that did not pass on the test machine.
+
+## Boundaries
+
+**Always**
+
+- `scripts/check.sh task` before every commit; the machine test before a run against the real
+  server.
+- Every fact about an outside tool from its own pages, with the date.
+- Every commit written as if the repository were public.
+
+**Ask first**
+
+- A new CIS exception, or any other rule switched off.
+- A run against the real server: the owner starts it, or says so each time.
+- A new dependency, collection or outside service.
+- A change to the ports, the users, or who may log in.
+- Moving HSTS from `trial` to `full`.
+
+**Never**
+
+- A secret in the repository, encrypted or not.
+- `NOPASSWD`, a root login, SELinux switched off or permissive.
+- A setting made by hand on the server that is not in the repository.
+- A check weakened or an exception added to get a run green.
+
+## Success Criteria
+
+1. On a fresh AlmaLinux 10.3 machine, `uv run ansible-playbook site.yml -K` ends green, and a
+   second run reports `changed=0`.
+2. The CIS scan reports no failing rule outside `hardening/exceptions.yml`, and the owner has
+   approved every exception in that file.
+3. ssh-audit reports no failure and no warning; Lynis reports no warning.
+4. `scripts/site_check.py` passes for tshia.ng: the seven headers on a page, on a 404 and on a
+   redirect; every redirect of the list with and without a trailing slash; `/de/` to `/`; the
+   German and the English 404 page; TLS 1.2 and 1.3 only; HTTP to HTTPS with a 301.
+5. The deploy job of `tshia.ng` uploads the site on a push to `main`, and the deploy key can do
+   nothing but write its web root (a login and a write elsewhere are refused; tested).
+6. https://tshia.ng is online from this server. Mozilla Observatory and securityheaders.com
+   show A+.
+7. A site switched off on the test machine produces one Telegram message, and one more when it
+   is back. A certificate with fewer than 14 days left produces one.
+8. The rebuild is proven once: a second fresh machine, the same command, the same green audit.
+9. `docs/runbook.md` covers renting a server, the DNS records (A, AAAA, `www`, CAA), the first
+   run, a rebuild and adding a site, and the owner has followed it once.
+10. CI is green, release 1 is tagged, and the README says how it was made.
+
+## Out of Scope (Deferred)
+
+- Moving Stickler's site: later, as a step of its own. V1 only makes sure a second site with
+  its own Content-Security-Policy is possible. Stickler's site uses a script today (`site.js`);
+  it has to work without one before it moves here, which is a task for Stickler's repository.
+- Entering tshia.ng in the HSTS preload list: by hand, after HSTS is `full` and has run for a
+  while. Hard to undo.
+- Renting the server and setting DNS through a provider's API: by hand, the runbook says what.
+- DNSSEC: depends on the registrar; the runbook notes it, V1 does not require it.
+- Atomic deploys (a new version becomes visible in one step): rsync writes file by file.
+- fail2ban or a web application firewall: with keys only and static files, they add little.
+- The BSI profile as a second report (ADR 0006).
+- Dashboards, visitor statistics, mail, databases, anything that is not static (the intent).
+- A second server, a CDN, failover.
+
+## Decided with this spec
+
+The owner, on 2026-11-26:
+
+- Every message goes to Telegram.
+- Caddy writes no access log.
+- Caddy updates itself with the system.
+- The outside watcher checks once an hour. That is about 720 CI minutes a month for a private
+  repository; the owner expects the repository to be public by then, where they cost nothing.
+- Scripts only from a site's own files, and only where its entry says so: tshia.ng for the tab
+  prank of disable-javascript.org, Stickler's site none.
+
+## Open Questions
+
+1. **The provider** (ADR 0001) is open. One more point for it: an OpenSCAP scan and AIDE need
+   memory, and 1 GB (Hetzner's CPX02) may be too little; a plan with 2 to 4 GB is the safer
+   choice. To be measured on the test machine.
+2. **The admin's name** on the server, and whether the owner types the password at each run
+   or wants it read from his password manager. The owner decides later; `base` needs it.
+3. **Headers and redirects live here,** in the site's entry, copied from the website
+   repository's docs. A change to them is then a change in two repositories. Assumed; the
+   owner wants to settle the headers later (2026-11-26), before `web` builds them. The titles
+   and icons of the tab prank are settled in the website repository, not here.
