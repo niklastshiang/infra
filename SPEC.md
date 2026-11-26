@@ -343,7 +343,8 @@ Comments say why, in English. Commit messages in English.
    show A+.
 7. A site switched off on the test machine produces one Telegram message, and one more when it
    is back. A certificate with fewer than 14 days left produces one.
-8. The rebuild is proven once: a second fresh machine, the same command, the same green audit.
+8. The rebuild is proven once: a second fresh test machine, the same command, the same green
+   audit.
 9. `docs/runbook.md` covers renting a server, the DNS records (A, AAAA, `www`, CAA), the first
    run, a rebuild and adding a site, and the owner has followed it once.
 10. CI is green, release 1 is tagged, and the README says how it was made.

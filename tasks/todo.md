@@ -1,0 +1,273 @@
+# Tasks: infra V1
+
+Plan: [plan.md](plan.md) · Spec: [SPEC.md](../SPEC.md)
+
+For every task: `scripts/check.sh task` is green, the change is committed, and what the task
+learned about an outside tool is written down with its source and date. Sizes: S is one or two
+files, M three to five.
+
+## Phase 1: harness
+
+- [ ] **harness-1: Can CI start a virtual machine? (spike)**
+  - Acceptance: A throwaway workflow shows whether a GitHub runner of a private repository has
+    `/dev/kvm` and boots the AlmaLinux 10.3 cloud image far enough to log in over SSH. The same
+    is tried on the owner's Fedora Atomic. The result, and how QEMU is provided in both places,
+    is ADR 0008.
+  - Verify: the workflow run's log; `ssh` into the machine on the owner's computer.
+  - Files: `docs/adr/0008-test-machine.md`, a workflow on a branch that is deleted afterwards
+  - Size: S · Depends on: –
+
+- [ ] **harness-2: `scripts/vm.sh` starts and removes a fresh machine**
+  - Acceptance: `scripts/vm.sh up` downloads the image once, checks its checksum, boots a
+    machine with a key made for this run and waits until SSH answers; `down` leaves no process
+    and no disk behind. `oscap info` on the machine names the CIS Level 2 Server profile, or
+    ADR 0006 is reopened.
+  - Verify: `scripts/vm.sh up && scripts/vm.sh down`; a wrong checksum is refused.
+  - Files: `scripts/vm.sh`, `tests/vm/`, `.gitignore`, `docs/adr/0006-security-baseline.md`
+  - Size: M · Depends on: harness-1
+
+- [ ] **harness-3: The machine test in the `full` tier**
+  - Acceptance: `scripts/vm.sh run` runs `site.yml` twice against a fresh machine and fails when
+    the first run fails or the second reports a change. `scripts/check.sh full` and CI run it.
+    The part that reads Ansible's result is Python with tests.
+  - Verify: a task added on purpose that always reports "changed" turns the run red.
+  - Files: `scripts/vm.sh`, `scripts/run_result.py`, `tests/test_run_result.py`,
+    `scripts/check.sh`, `.github/workflows/check.yml`
+  - Size: M · Depends on: harness-2
+
+### Checkpoint: harness
+- [ ] The machine test is green in CI, or the owner has decided the fallback
+- [ ] ADR 0006 and 0007 confirmed or changed
+- [ ] Review with the owner
+
+## Phase 2: base
+
+- [ ] **base-1: The admin user, and the same command for the first and every later run**
+  - Acceptance: On a fresh machine the run logs in as root, creates the admin with the owner's
+    key and password, and closes the root login. A later run logs in as the admin and uses
+    `sudo` with the password. Neither needs a different command.
+  - Verify: machine test; `ssh root@…` is refused afterwards; `sudo -n true` fails.
+  - Files: `site.yml`, `roles/base/`, `inventory/group_vars/webservers/base.yml`
+  - Size: M · Depends on: harness-3 · Needs from the owner: the admin's name, how the password
+    is given
+
+- [ ] **base-2: SSH with keys and current algorithms only**
+  - Acceptance: Password login is off, only the admin may log in, and ssh-audit reports no
+    failure and no warning against the machine.
+  - Verify: machine test with ssh-audit 3.9.0; a password login attempt is refused.
+  - Files: `roles/base/`, `pyproject.toml`, `uv.lock`, `scripts/vm.sh`
+  - Size: S · Depends on: base-1
+
+- [ ] **base-3: Firewall, SELinux and time**
+  - Acceptance: Only 22/tcp, 80/tcp, 443/tcp and 443/udp answer, over IPv4 and IPv6; SELinux
+    is enforcing; `chrony` runs and the clock is UTC.
+  - Verify: machine test: a port scan from outside, `getenforce`, `timedatectl`.
+  - Files: `roles/base/`, `requirements.yml`
+  - Size: S · Depends on: base-1
+
+- [ ] **base-4: Automatic updates with a reboot at night**
+  - Acceptance: `dnf-automatic` installs all updates daily and reboots between 02:00 and 03:00
+    UTC only when an update needs it. How `dnf-automatic` does this is read on its own pages
+    first.
+  - Verify: machine test: an outdated package is updated by a triggered run; the timer and the
+    reboot setting are in place.
+  - Files: `roles/base/`
+  - Size: S · Depends on: base-1
+
+### Checkpoint: base
+- [ ] A fresh machine ends with an admin, closed root login, firewall and updates; the second
+      run changes nothing
+- [ ] Review with the owner
+
+## Phase 3: web
+
+- [ ] **web-1: `scripts/site_check.py`, the HTTP part**
+  - Acceptance: Given a URL and what to expect, it checks status, the headers exactly as
+    specified, that no script is allowed beyond the site's own files, redirects with and
+    without a trailing slash, the 404 pages, compression, cache headers and the missing `Server`
+    header. It names every difference and exits non-zero.
+  - Verify: `uv run pytest tests/test_site_check.py` against a local test server that is right
+    once and wrong in each way once.
+  - Files: `scripts/site_check.py`, `tests/test_site_check.py`
+  - Size: M · Depends on: –
+
+- [ ] **web-2: Caddy serves one site of the list**
+  - Acceptance: Caddy 2.11.9 comes from the COPR with its key checked. A fixture site in
+    `/srv/www/<domain>/` is served over HTTPS with a certificate of Caddy's internal CA. SELinux
+    stays enforcing; Caddy can read the web root and nothing in it can be executed. The SELinux
+    domain Caddy runs in is written down.
+  - Verify: machine test fetches the fixture's start page; `caddy validate` runs before a
+    reload; a broken template leaves the old configuration in place.
+  - Files: `roles/web/`, `inventory/group_vars/webservers/sites.yml`, `tests/vm/site/`
+  - Size: M · Depends on: base-3
+
+- [ ] **web-3: Headers, HSTS stages and TLS**
+  - Acceptance: Every answer carries the seven headers, a site's own Content-Security-Policy
+    replaces the default, `hsts: trial` and `hsts: full` send what the spec says, HTTP answers
+    with a 301, and only TLS 1.2 and 1.3 with the suites of Mozilla's "intermediate" profile are
+    accepted. The profile's current values are read on its own pages first.
+  - Verify: machine test with `site_check.py`, its TLS part added and tested.
+  - Files: `roles/web/`, `scripts/site_check.py`, `tests/test_site_check.py`
+  - Size: M · Depends on: web-1, web-2 · Needs from the owner: where a site's headers are kept
+
+- [ ] **web-4: Redirects, error pages, compression, caching, aliases**
+  - Acceptance: The fixture site answers every redirect of its entry with a 301, a missing path
+    with status 404 and the right page, `www` with a 301 to the domain, `security.txt` as
+    `text/plain; charset=utf-8`, and sends the compression and cache headers of the spec. No
+    directory is listed.
+  - Verify: machine test with `site_check.py`; tshia.ng's real entry is in `sites.yml`.
+  - Files: `roles/web/`, `inventory/group_vars/webservers/sites.yml`, `tests/vm/site/`
+  - Size: M · Depends on: web-3
+
+## Phase 4: deploy
+
+- [ ] **deploy-1: One upload account per site**
+  - Acceptance: `deploy-<domain>` can write its own web root with rsync through its key and do
+    nothing else. The name of the package that ships `rrsync` is read first.
+  - Verify: machine test: an rsync upload with a test key is served; a shell login, a port
+    forward and a write outside the web root are each refused.
+  - Files: `roles/deploy/`, `scripts/vm.sh`, `tests/vm/`
+  - Size: M · Depends on: web-2
+
+### Checkpoint: web and deploy
+- [ ] A fixture site uploaded through its deploy account passes `site_check.py`
+- [ ] The owner has read the Caddyfile the role writes and finds it readable
+- [ ] Review with the owner
+
+## Phase 5: hardening
+
+- [ ] **hardening-1: The first scan, without remediation**
+  - Acceptance: A scan of the machine as it stands after phase 4 gives the number of failing
+    rules and its report. The memory a scan and an AIDE run need is measured on machines with
+    1, 2 and 4 GB and written into ADR 0001.
+  - Verify: the report exists; the three measurements are in the ADR.
+  - Files: `roles/hardening/`, `docs/adr/0001-hosting-provider.md`
+  - Size: S · Depends on: deploy-1
+
+- [ ] **hardening-2: Exceptions as one file**
+  - Acceptance: `hardening/exceptions.yml` lists rule, reason, date and approval. A script
+    turns it into the tailoring file of the scan and refuses an entry without a reason or an
+    approval. The scan runs with it and fails the run on any other failing rule.
+  - Verify: `uv run pytest tests/test_tailoring.py`; a made-up failing rule turns the machine
+    test red.
+  - Files: `hardening/exceptions.yml`, `scripts/tailoring.py`, `tests/test_tailoring.py`,
+    `roles/hardening/`
+  - Size: M · Depends on: hardening-1
+
+- [ ] **hardening-3: Remediation from the distribution's content**
+  - Acceptance: The role applies the CIS Level 2 Server rules from `scap-security-guide`.
+    Afterwards the admin still logs in, an upload still works and the fixture site still
+    passes `site_check.py`. The time the run takes is measured and the CI limit set from it.
+  - Verify: machine test, twice (the second run changes nothing).
+  - Files: `roles/hardening/`, `.github/workflows/check.yml`
+  - Size: M · Depends on: hardening-2
+
+- [ ] **hardening-4: Every remaining rule passes or is an approved exception**
+  - Acceptance: Each rule that still fails is either fixed by a task in the role or put to the
+    owner with its reason. The scan reports no failing rule outside the file.
+  - Verify: machine test; the owner's approval is in each entry.
+  - Files: `hardening/exceptions.yml`, `roles/hardening/`, `CONSTRAINTS.md`
+  - Size: M · Depends on: hardening-3 · Needs from the owner: a decision on each exception
+
+### Checkpoint: hardening
+- [ ] Success criterion 2: no failing rule outside the approved exceptions
+- [ ] The provider question has its memory figures
+- [ ] Review with the owner
+
+## Phase 6: audit
+
+- [ ] **audit-1: Lynis as the second opinion**
+  - Acceptance: Lynis 3.1.7, fetched by its checksum, runs on the server at the end of the
+    command. A warning fails the run; the hardening index is recorded in `CONSTRAINTS.md` and
+    must not fall.
+  - Verify: machine test; a setting loosened on purpose produces a warning and a red run.
+  - Files: `roles/audit/`, `CONSTRAINTS.md`
+  - Size: S · Depends on: hardening-4
+
+- [ ] **audit-2: The audit is the last part of the command**
+  - Acceptance: After the roles, the run does the CIS scan, Lynis, ssh-audit and
+    `site_check.py` for every site of the list, writes the reports to `reports/<host>/<date>/`
+    and ends red when one fails.
+  - Verify: machine test; each of the four checks broken once on purpose.
+  - Files: `site.yml`, `roles/audit/`, `scripts/vm.sh`
+  - Size: M · Depends on: audit-1, web-4, base-2
+
+### Checkpoint: audit
+- [ ] Success criteria 1 to 5 hold on the test machine
+- [ ] Review with the owner
+
+## Phase 7: watch
+
+- [ ] **watch-1: One message per new problem, one when it is over**
+  - Acceptance: A script takes the list of current problems, remembers the last one, and sends
+    a Telegram message only for a problem that is new or gone. The token never appears in its
+    output.
+  - Verify: `uv run pytest tests/test_notify.py` against a fake Telegram endpoint.
+  - Files: `scripts/notify.py`, `tests/test_notify.py`
+  - Size: M · Depends on: –
+
+- [ ] **watch-2: The watcher on the server**
+  - Acceptance: An hourly timer reports failed units, a failed update run, a reboot pending for
+    more than a day, a report of changed system files and a disk more than 80 % full, through
+    `watch-1`. The token lies in a file only root can read.
+  - Verify: machine test: a unit stopped on purpose produces one message, its restart another.
+  - Files: `roles/watch/`, `scripts/vm.sh`
+  - Size: M · Depends on: watch-1, hardening-3
+
+- [ ] **watch-3: The watcher from outside**
+  - Acceptance: `watch.yml` runs `site_check.py` for every site once an hour and reports a site
+    that does not answer as specified or a certificate with fewer than 14 days left. How it
+    remembers the last state between runs is decided here.
+  - Verify: machine test for both cases; one real message to the owner's Telegram.
+  - Files: `.github/workflows/watch.yml`, `scripts/site_check.py`, `tests/test_site_check.py`
+  - Size: M · Depends on: watch-1, web-4 · Needs from the owner: the bot's token and the chat id
+
+### Checkpoint: watch
+- [ ] Success criterion 7 holds on the test machine
+- [ ] A real Telegram message has arrived
+- [ ] Review with the owner
+
+## Phase 8: golive
+
+- [ ] **golive-1: The runbook**
+  - Acceptance: `docs/runbook.md` covers renting a server, the DNS records (A, AAAA, `www`,
+    CAA), the secrets file, the first run, a rebuild, adding a site, and the deploy secrets of a
+    site's repository.
+  - Verify: the owner follows it in golive-2 and golive-3; what was unclear is fixed.
+  - Files: `docs/runbook.md`, `README.md`
+  - Size: S · Depends on: audit-2, watch-3
+
+- [ ] **golive-2: The first real server**
+  - Acceptance: ADR 0001 is decided, the owner has rented the server and started the command,
+    and the audit is green. Certificates come from Let's Encrypt's staging service until then.
+  - Verify: the run's reports.
+  - Files: `inventory/hosts.yml`, `docs/adr/0001-hosting-provider.md`
+  - Size: S · Depends on: golive-1 · Needs from the owner: the provider, the server, the run
+
+- [ ] **golive-3: tshia.ng online**
+  - Acceptance: The website's deploy job uploads the site, DNS points to the server, the
+    certificates are real, `site_check.py` passes for https://tshia.ng, and Mozilla Observatory
+    and securityheaders.com show A+.
+  - Verify: the checks' results, recorded with their date.
+  - Files: `scripts/observatory.py`, `tests/test_observatory.py`, `docs/runbook.md`
+  - Size: M · Depends on: golive-2 · Needs from the owner: DNS, the deploy secrets, the check on
+    securityheaders.com
+
+- [ ] **golive-4: The rebuild, proven once**
+  - Acceptance: A second fresh test machine (owner, 2026-11-26: a rented server is not
+    needed), the same command, the same green audit, without anything from the first server.
+  - Verify: the second run's reports.
+  - Files: `docs/runbook.md`
+  - Size: S · Depends on: golive-3
+
+- [ ] **golive-5: Release 1**
+  - Acceptance: HSTS is `full` if the owner has confirmed every subdomain; the README says how
+    the project was made, with the usage of every device; CI is green; the tag `1` exists. If
+    the owner wants the repository public now, its whole history is scanned first.
+  - Verify: `scripts/check.sh full`, `gh run list --branch main --limit 1`.
+  - Files: `README.md`, `pyproject.toml`, `uv.lock`, `docs/lessons.md`
+  - Size: M · Depends on: golive-4
+
+### Checkpoint: complete
+- [ ] All ten success criteria of the spec hold
+- [ ] Release 1 approved by the owner
