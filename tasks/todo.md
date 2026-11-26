@@ -227,7 +227,8 @@ files, M three to five.
 
 ## Phase 7: watch
 
-- [ ] **watch-1: One message per new problem, one when it is over**
+- [x] **watch-1: One message per new problem, one when it is over** (2026-11-26; token and chat
+  come from the environment)
   - Acceptance: A script takes the list of current problems, remembers the last one, and sends
     a Telegram message only for a problem that is new or gone. The token never appears in its
     output.
