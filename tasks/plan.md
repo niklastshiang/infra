@@ -51,10 +51,11 @@ The tasks, with acceptance criteria and verification, are in [todo.md](todo.md).
 
 ## Risks and Mitigations
 
+Two risks are gone since `harness-1` (ADR 0008): CI can start the test machine, and AlmaLinux
+ships the CIS Level 2 Server profile.
+
 | Risk | Impact | Mitigation |
 |---|---|---|
-| GitHub's runners cannot start a virtual machine for a private repository | High | `harness-1` finds out first. Fallback in the spec: the machine test runs on the owner's computer and gates every real run; the owner decides |
-| AlmaLinux's `scap-security-guide` has no CIS Level 2 profile for version 10 | High | `harness-2` reads `oscap info` on the first machine. If it is missing, ADR 0006 is reopened before `hardening` starts |
 | A CIS rule locks the admin out or stops Caddy | High | Hardening runs on the test machine only, after web and deploy; the machine test logs in and fetches a page after remediation |
 | 1 GB of memory is too little for a scan or AIDE | Medium | `hardening-1` measures it on machines with 1, 2 and 4 GB; the result goes into ADR 0001 |
 | The CIS remediation makes the CI run too long | Medium | Measured in `hardening-3`; the CI time limit is set from it, and the image and packages are cached |

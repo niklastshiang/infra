@@ -7,7 +7,7 @@ Read CONSTRAINTS.md before writing code. Do not weaken it to make a change pass.
 - Intent: docs/intent/webserver.md (confirmed by the owner on 2026-11-26).
 - Specification: SPEC.md (living document; when a decision changes, update SPEC.md first)
 - Plan and tasks: tasks/plan.md, tasks/todo.md. A task is named by its module and a number within it (`<module>-3`), a checkpoint by its module; there is no counter for the whole project.
-- Decisions: docs/adr/ (Day 1 decisions: ADR 0001 to 0007, 2026-11-26). ADR 0001, the hosting provider, is still open.
+- Decisions: docs/adr/ (Day 1 decisions: ADR 0001 to 0007, 2026-11-26; later ones follow). ADR 0001, the hosting provider, is still open.
 - Working rules: the `house-rules` skill of the `kickoff` plugin; this file and the ADRs win over it.
 - Languages: code, comments, docs and commit messages in English. Talk to the owner in German.
 - Stack: Ansible, AlmaLinux 10 (Rocky Linux 10 as an equal replacement) and Caddy (ADR 0002). Versions: ansible-core 2.22.0, ansible-lint 26.11.1, collection ansible.posix 2.2.2, Python 3.15 and uv 0.13.10 on the control computer; AlmaLinux 10.3 and Caddy 2.11.9 from the COPR `@caddy/caddy` on the server, checked on 2026-11-26; checked again before every release, an update is its own commit (ADR 0003).

@@ -46,9 +46,9 @@ The firewall lets only SSH, HTTP and HTTPS through.
 - Every CIS rule passes or has a written exception with its reason in the repository. An
   exception is never added to get a run green without the owner.
 - The scan is part of the command that sets the server up, and its report is kept.
-- The package `scap-security-guide` exists for AlmaLinux 10, and upstream has the CIS profiles for
-  RHEL 10. Whether AlmaLinux's build carries exactly these profiles has to be confirmed with
-  `oscap info` on the server; if not, this ADR is reopened.
+- Confirmed on 2026-11-26 with `oscap info` on an AlmaLinux 10.3 machine
+  ([ADR 0008](0008-test-machine.md)): `scap-security-guide` 0.1.82 has the profile "CIS
+  AlmaLinux OS 10 Benchmark for Level 2 - Server".
 - Rocky Linux 10 stays an equal replacement only if its content has the same profile.
 
 ## Sources

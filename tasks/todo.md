@@ -8,7 +8,7 @@ files, M three to five.
 
 ## Phase 1: harness
 
-- [ ] **harness-1: Can CI start a virtual machine? (spike)**
+- [x] **harness-1: Can CI start a virtual machine? (spike)** (2026-11-26: yes, ADR 0008)
   - Acceptance: A throwaway workflow shows whether a GitHub runner of a private repository has
     `/dev/kvm` and boots the AlmaLinux 10.3 cloud image far enough to log in over SSH. The same
     is tried on the owner's Fedora Atomic. The result, and how QEMU is provided in both places,

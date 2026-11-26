@@ -44,8 +44,8 @@ Decided in ADR 0002 and 0003, checked on 2026-11-26.
 | OpenSCAP with `scap-security-guide` (from AlmaLinux) | 1.4.6, 0.1.82 |
 | ssh-audit, Lynis | 3.9.0, 3.1.7 |
 
-New in this spec, each to be pinned when its task starts: QEMU for the test machine, and the
-official AlmaLinux 10.3 "GenericCloud" image, pinned by its checksum.
+The test machine (ADR 0008): QEMU 10.1.0 in an AlmaLinux 10.3 container pinned by digest, and
+the official AlmaLinux 10.3 "GenericCloud" image of 2026-11-16, pinned by its checksum.
 
 ## Modules
 
@@ -171,8 +171,8 @@ verify). Before the first deploy a site answers with 404.
 ### hardening
 
 - The measure is the CIS AlmaLinux OS 10 Benchmark v1.0.0, Level 2 Server, as the profile of
-  the `scap-security-guide` that AlmaLinux ships (that the package carries this profile: to
-  verify on the first test machine; if it does not, ADR 0006 is reopened).
+  the `scap-security-guide` that AlmaLinux ships (confirmed on a test machine on 2026-11-26,
+  ADR 0008).
 - Remediation comes from that same content, so the rules that are applied and the rules that
   are measured cannot drift apart. Own tasks only where the content cannot do it.
 - **Exceptions** live in one file, `hardening/exceptions.yml`: the rule's id, the reason, the
@@ -296,9 +296,8 @@ Comments say why, in English. Commit messages in English.
 
 - The machine test is the proof that "one command, and the server stands" still holds. It runs
   in CI on every push, and on the owner's computer with the same script.
-- Whether GitHub's runners can start a virtual machine for a private repository is the first
-  task (`harness-1`, a spike). If they cannot, the machine test runs on the owner's computer
-  and becomes a gate before every run against the real server; the owner decides then.
+- GitHub's runners can start the machine for this private repository (`harness-1`, tried on
+  2026-11-26, ADR 0008): QEMU/KVM in a container, the same on the owner's computer.
 - A role is written test first: the check that fails on the fresh machine comes before the
   task that makes it pass.
 - Nothing is tried on the real server that did not pass on the test machine.

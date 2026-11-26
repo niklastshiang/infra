@@ -36,8 +36,8 @@ The number to choose was the coverage threshold for the Python code:
   commit.
 - CI has one job, on Linux: the command is only ever started from a Linux computer.
 - The test against a fresh machine belongs to the spec, not to the Day 1 scaffold: there are no
-  roles yet. Open for the spec: whether GitHub's runners can start a virtual machine for a
-  private repository. It is settled there with a spike.
+  roles yet. Whether GitHub's runners can start a virtual machine for a private repository was
+  settled on 2026-11-26: they can ([ADR 0008](0008-test-machine.md)).
 
 ## Sources
 
