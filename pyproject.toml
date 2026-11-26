@@ -34,6 +34,8 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 faulthandler_timeout = 60 # a hanging test prints its stack
+# site_check.py has to offer TLS 1.0 and 1.1 to see that a server refuses them.
+filterwarnings = ["ignore:ssl.TLSVersion.TLSv1:DeprecationWarning"]
 
 # Coverage counts the repository's own Python. scripts/ai_usage.py is an unchanged copy from the
 # kickoff plugin and is left out (CONSTRAINTS.md).

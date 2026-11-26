@@ -1,0 +1,318 @@
+"""Tests for scripts/site_check.py against a local server that is right once and wrong in each
+way once."""
+
+import datetime
+import http.server
+import importlib.util
+import json
+import ssl
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+_spec = importlib.util.spec_from_file_location("site_check", ROOT / "scripts" / "site_check.py")
+assert _spec and _spec.loader
+site_check = importlib.util.module_from_spec(_spec)
+sys.modules["site_check"] = site_check  # needed for @dataclass
+_spec.loader.exec_module(site_check)
+
+NAME = "site.test"
+ALIAS = "www.site.test"
+CSP = "default-src 'none'; style-src 'self'; img-src 'self'"
+HEADERS = {
+    "Strict-Transport-Security": "max-age=300",
+    "Content-Security-Policy": CSP,
+    "X-Content-Type-Options": "nosniff",
+}
+SITE = {
+    "domain": NAME,
+    "aliases": [ALIAS],
+    "headers": HEADERS,
+    "redirects": [{"from": "/now", "to": "/jetzt/"}],
+    "error_pages": [{"path": "/en/", "page": "/en/404.html"}, {"path": "/", "page": "/404.html"}],
+    "immutable": ["/css/site.min.*.css", "*_hu_*"],
+    "short_cache": ["/fonts/*"],
+}
+PAGE = (
+    b'<html><link rel=stylesheet href="/css/site.min.abc.css"><link href="/fonts/a.woff2">'
+    b'<img src="/hero_hu_1.webp" srcset="/hero_hu_2.webp 2x, /hero_hu_3.webp 3x">'
+    b'<a href="https://example.org/x">out</a><a href="//cdn.example.org/y">cdn</a>'
+    b'<a href="/jetzt/#top">now</a></html>'
+)
+
+
+def handler_for(faults: set[str], plain: bool):
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args):  # keep the test output quiet
+            pass
+
+        def answer(self, status, body=b"", **extra):
+            self.send_response_only(status)
+            headers = dict(HEADERS)
+            if "header-missing" in faults:
+                del headers["X-Content-Type-Options"]
+            if "header-wrong" in faults:
+                headers["Strict-Transport-Security"] = "max-age=1"
+            if "inline-script" in faults:
+                headers["Content-Security-Policy"] = CSP + "; script-src 'self' 'unsafe-inline'"
+            if "server-header" in faults:
+                headers["Server"] = "Caddy"
+            headers.update(extra)
+            headers["Content-Length"] = str(len(body))
+            for key, value in headers.items():
+                self.send_header(key, value)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):  # the name http.server asks for
+            host = self.headers.get("Host", "")
+            path = self.path
+            if plain:
+                status = 308 if "http-308" in faults else 301
+                return self.answer(status, Location=f"https://{host}{path}")
+            if host == ALIAS:
+                target = (
+                    "https://elsewhere.test/"
+                    if "alias-wrong" in faults
+                    else f"https://{NAME}{path}"
+                )
+                return self.answer(301, Location=target)
+            if path == "/":
+                extra = {}
+                asked = self.headers.get("Accept-Encoding", "")
+                if asked in ("zstd", "gzip") and "no-compression" not in faults:
+                    extra["Content-Encoding"] = asked
+                if "page-cached" in faults:
+                    extra["Cache-Control"] = "max-age=31536000"
+                return self.answer(200, PAGE, **extra)
+            if path in ("/now", "/now/"):
+                if "redirect-status" in faults:
+                    return self.answer(302, Location="/jetzt/")
+                target = "/elsewhere/" if "redirect-target" in faults else "/jetzt/"
+                return self.answer(301, Location=target)
+            if path.startswith("/css/") or "_hu_" in path:
+                cache = "max-age=60" if "immutable-wrong" in faults else site_check.IMMUTABLE
+                return self.answer(200, b"x", **{"Cache-Control": cache})
+            if path.startswith("/fonts/"):
+                extra = {} if "font-uncached" in faults else {"Cache-Control": "max-age=259200"}
+                return self.answer(200, b"x", **extra)
+            if path == "/.well-known/security.txt":
+                kind = "text/html" if "security-txt-type" in faults else "text/plain; charset=utf-8"
+                return self.answer(200, b"Contact: x", **{"Content-Type": kind})
+            if path == "/404.html":
+                return self.answer(200, b"nicht gefunden")
+            if path == "/en/404.html":
+                return self.answer(200, b"not found")
+            if "missing-is-200" in faults:
+                return self.answer(200, b"nicht gefunden")
+            body = b"not found" if path.startswith("/en/") else b"nicht gefunden"
+            if "missing-wrong-page" in faults:
+                body = b"something else"
+            return self.answer(404, body)
+
+    return Handler
+
+
+@pytest.fixture(scope="session")
+def certificate(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("tls")
+    key, cert = folder / "key.pem", folder / "cert.pem"
+    subprocess.run(
+        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30",
+         "-keyout", str(key), "-out", str(cert), "-subj", f"/CN={NAME}",
+         "-addext", f"subjectAltName=DNS:{NAME},DNS:{ALIAS}"],
+        check=True, capture_output=True,
+    )  # fmt: skip
+    return key, cert
+
+
+@pytest.fixture
+def serve(certificate):
+    servers = []
+
+    def start(*faults: str):
+        key, cert = certificate
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(cert, key)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        weak = ":AES128-GCM-SHA256" if "weak-suite" in faults else ""
+        context.set_ciphers("ECDHE+AESGCM:ECDHE+CHACHA20" + weak)
+        ports = []
+        for plain in (True, False):
+            server = http.server.ThreadingHTTPServer(
+                ("127.0.0.1", 0), handler_for(set(faults), plain)
+            )
+            if not plain:
+                server.socket = context.wrap_socket(server.socket, server_side=True)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            servers.append(server)
+            ports.append(server.server_address[1])
+        return site_check.Where("127.0.0.1", ports[0], ports[1], str(cert))
+
+    yield start
+    for server in servers:
+        server.shutdown()
+        server.server_close()
+
+
+def problems(where, site=SITE, min_days=14) -> list[str]:
+    return site_check.check_site(where, site, min_days)
+
+
+def test_a_site_that_does_everything_right_has_no_problem(serve):
+    assert problems(serve()) == []
+
+
+@pytest.mark.parametrize(
+    ("fault", "says"),
+    [
+        ("header-missing", "header X-Content-Type-Options is None, expected 'nosniff'"),
+        ("header-wrong", "header Strict-Transport-Security is 'max-age=1', expected 'max-age=300'"),
+        ("inline-script", "Content-Security-Policy: script-src allows 'unsafe-inline'"),
+        ("server-header", "sends a Server header"),
+        ("no-compression", "asked for zstd, got None"),
+        ("page-cached", "the page is cached for 31536000 s"),
+        ("redirect-status", "/now: status 302 to '/jetzt/', expected 301 to '/jetzt/'"),
+        ("redirect-target", "https://site.test/now/: status 301 to '/elsewhere/'"),
+        ("immutable-wrong", "/css/site.min.abc.css: Cache-Control is 'max-age=60'"),
+        ("immutable-wrong", "https://site.test/hero_hu_3.webp: Cache-Control is 'max-age=60'"),
+        ("font-uncached", "/fonts/a.woff2: Cache-Control is None, expected a few days"),
+        ("security-txt-type", "security.txt: Content-Type is 'text/html'"),
+        ("missing-is-200", "status 200, expected 404"),
+        ("missing-wrong-page", "/en/this-path-does-not-exist-c4e1: is not the page /en/404.html"),
+        ("missing-wrong-page", "test/this-path-does-not-exist-c4e1: is not the page /404.html"),
+        ("http-308", "http://site.test/: status 308 to 'https://site.test/', expected 301"),
+        ("alias-wrong", "https://www.site.test/some/path: status 301 to 'https://elsewhere.test/'"),
+        ("weak-suite", "accepts the weak suite AES128-GCM-SHA256"),
+    ],
+)  # fmt: skip
+def test_each_fault_is_named(serve, fault, says):
+    found = problems(serve(fault))
+    assert any(says in problem for problem in found), found
+
+
+def test_a_fault_shows_on_error_pages_and_redirects_too(serve):
+    found = problems(serve("header-missing"))
+    assert sum("X-Content-Type-Options" in p for p in found) == 5  # page, two 404s, /now, /now/
+
+
+def test_a_certificate_that_ends_soon_is_a_problem(serve):
+    found = problems(serve(), min_days=60)
+    assert any("the certificate has" in p and "day(s) left" in p for p in found), found
+
+
+def test_a_site_that_is_down_is_one_problem(serve):
+    where = serve()
+    where.https_port = 1  # nothing listens there
+    found = problems(where)
+    assert any("does not answer" in p for p in found), found
+    assert any("TLS 1.3 is refused" in p for p in found), found
+
+
+def test_an_old_tls_version_that_is_accepted_is_a_problem(serve, monkeypatch):
+    real = site_check.handshake
+
+    def accepts_everything(where, name, version, ciphers=None):
+        if version < ssl.TLSVersion.TLSv1_2:
+            return "TLSv1.1", "AES128-SHA", {}
+        return real(where, name, version, ciphers)
+
+    monkeypatch.setattr(site_check, "handshake", accepts_everything)
+    found = problems(serve())
+    assert "https://site.test: TLS 1.0 is accepted" in found
+    assert "https://site.test: TLS 1.1 is accepted" in found
+
+
+def test_a_tls_1_2_suite_outside_the_profile_is_a_problem(serve, monkeypatch):
+    real = site_check.handshake
+
+    def cbc(where, name, version, ciphers=None):
+        if version == ssl.TLSVersion.TLSv1_2 and ciphers is None:
+            return "TLSv1.2", "ECDHE-RSA-AES128-SHA", {}
+        return real(where, name, version, ciphers)
+
+    monkeypatch.setattr(site_check, "handshake", cbc)
+    assert "https://site.test: TLS 1.2 uses the suite ECDHE-RSA-AES128-SHA" in problems(serve())
+
+
+def test_the_server_really_refuses_old_tls(serve):
+    assert site_check.handshake(serve(), NAME, ssl.TLSVersion.TLSv1_1) is None
+
+
+NO_RULE = "the policy has neither default-src nor script-src, so any script may run"
+UNSAFE_INLINE = ["script-src allows 'unsafe-inline'"]
+
+
+@pytest.mark.parametrize(
+    ("policy", "found"),
+    [
+        ("default-src 'none'; style-src 'self'", []),
+        ("default-src 'none'; script-src 'self'", []),
+        ("default-src 'self'", []),
+        ("default-src 'none'; script-src 'self' 'unsafe-inline'", UNSAFE_INLINE),
+        ("default-src 'none'; script-src 'unsafe-eval'", ["script-src allows 'unsafe-eval'"]),
+        ("default-src 'none'; script-src https://cdn.test", ["script-src allows https://cdn.test"]),
+        ("default-src *", ["default-src allows *"]),
+        ("default-src 'none'; script-src-elem 'self' data:", ["script-src-elem allows data:"]),
+        ("style-src 'self'", [NO_RULE]),
+        ("default-src 'none'; ; script-src 'self'", []),
+    ],
+)  # fmt: skip
+def test_what_a_policy_allows_scripts(policy, found):
+    assert site_check.script_problems(policy) == found
+
+
+def test_only_the_sites_own_paths_are_followed():
+    assert site_check.linked_paths(PAGE) == {
+        "/css/site.min.abc.css", "/fonts/a.woff2", "/hero_hu_1.webp", "/hero_hu_2.webp",
+        "/hero_hu_3.webp", "/jetzt/",
+    }  # fmt: skip
+
+
+def test_days_left_counts_whole_days():
+    now = datetime.datetime(2026, 11, 26, 12, 0, tzinfo=datetime.UTC)
+    assert site_check.days_left({"notAfter": "Dec 10 12:00:00 2026 GMT"}, now) == 14
+    assert site_check.days_left({"notAfter": "Nov 25 12:00:00 2026 GMT"}, now) == -1
+
+
+def run_main(monkeypatch, *args: str) -> int:
+    monkeypatch.setattr(sys, "argv", ["site_check.py", *args])
+    with pytest.raises(SystemExit) as exit_info:
+        site_check.main()
+    return exit_info.value.code
+
+
+def arguments(where, path) -> list[str]:
+    return [str(path), "--connect", where.address, "--http-port", str(where.http_port),
+            "--https-port", str(where.https_port), "--cafile", where.cafile]  # fmt: skip
+
+
+def test_the_command_passes_a_good_site(serve, tmp_path, monkeypatch, capsys):
+    path = tmp_path / "expect.json"
+    path.write_text(json.dumps({"sites": [SITE]}))
+    assert run_main(monkeypatch, *arguments(serve(), path)) == 0
+    assert "site.test answers as expected" in capsys.readouterr().out
+
+
+def test_the_command_names_every_difference(serve, tmp_path, monkeypatch, capsys):
+    path = tmp_path / "expect.json"
+    path.write_text(json.dumps({"sites": [SITE]}))
+    assert run_main(monkeypatch, *arguments(serve("server-header"), path)) == 1
+    assert "sends a Server header" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("content", [None, "not json", "{}", "[]"])
+def test_the_command_cannot_run_without_a_readable_file(tmp_path, monkeypatch, capsys, content):
+    path = tmp_path / "expect.json"
+    if content is not None:
+        path.write_text(content)
+    assert run_main(monkeypatch, str(path)) == 2
+    assert "cannot read" in capsys.readouterr().err
+
+
+def test_a_site_needs_only_its_domain(serve):
+    assert problems(serve(), {"domain": NAME}) == []

@@ -1,0 +1,330 @@
+#!/usr/bin/env python3
+"""Checks from outside that a site answers the way SPEC.md ("web") says.
+
+One check for three uses: the audit after every run, the machine test, and the watcher that
+runs once an hour. It reads what to expect from a JSON file and asks the server; it trusts
+nothing the server's configuration says about itself.
+
+    uv run python scripts/site_check.py expect.json
+    uv run python scripts/site_check.py expect.json --connect 127.0.0.1 --http-port 8080 \\
+        --https-port 8443 --cafile root.crt       # a test machine behind forwarded ports
+
+The file: {"sites": [{"domain": "…", "aliases": ["…"], "headers": {"name": "value"},
+"redirects": [{"from": "/a", "to": "/b/"}], "error_pages": [{"path": "/", "page": "/404.html"}],
+"immutable": ["/css/*.css"], "short_cache": ["/fonts/*"]}]}. Everything but "domain" may be
+left out.
+
+Exit 0 = every site answers as expected, 1 = at least one difference (each is named),
+2 = the check could not run. Standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import fnmatch
+import http.client
+import json
+import re
+import socket
+import ssl
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+# Mozilla's "intermediate" profile, guidelines 6.0 (ssl-config.mozilla.org/guidelines/6.0.json,
+# read on 2026-11-26): TLS 1.2 and 1.3, and for TLS 1.2 exactly these suites.
+TLS12_SUITES = {
+    "ECDHE-ECDSA-AES128-GCM-SHA256",
+    "ECDHE-RSA-AES128-GCM-SHA256",
+    "ECDHE-ECDSA-AES256-GCM-SHA384",
+    "ECDHE-RSA-AES256-GCM-SHA384",
+    "ECDHE-ECDSA-CHACHA20-POLY1305",
+    "ECDHE-RSA-CHACHA20-POLY1305",
+}
+# Suites a server of that profile must refuse: no forward secrecy, or CBC with SHA-1.
+WEAK_SUITES = "AES128-GCM-SHA256:AES256-GCM-SHA384:ECDHE-RSA-AES128-SHA:ECDHE-ECDSA-AES128-SHA"
+IMMUTABLE = "public, max-age=31536000, immutable"
+SHORT_CACHE_MAX = 7 * 24 * 3600
+MISSING = "/this-path-does-not-exist-c4e1"
+TIMEOUT = 10
+
+
+@dataclass
+class Where:
+    """Where to reach the sites. By default each domain itself, on the usual ports."""
+
+    address: str | None = None
+    http_port: int = 80
+    https_port: int = 443
+    cafile: str | None = None
+
+    def context(self) -> ssl.SSLContext:
+        return ssl.create_default_context(cafile=self.cafile)
+
+
+@dataclass
+class Answer:
+    status: int
+    headers: dict[str, str]
+    body: bytes = b""
+
+
+@dataclass
+class Report:
+    problems: list[str] = field(default_factory=list)
+
+    def expect(self, ok: bool, where: str, what: str) -> None:
+        if not ok:
+            self.problems.append(f"{where}: {what}")
+
+
+class _Connection(http.client.HTTPSConnection):
+    """An HTTPS connection to one address that asks for another name (SNI and Host)."""
+
+    def __init__(self, name: str, address: str, port: int, context: ssl.SSLContext) -> None:
+        super().__init__(name, port, timeout=TIMEOUT, context=context)
+        self._address = address
+        self._context = context
+
+    def connect(self) -> None:
+        sock = socket.create_connection((self._address, self.port), timeout=TIMEOUT)
+        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+
+
+def fetch(where: Where, scheme: str, name: str, path: str, accept_encoding: str = "") -> Answer:
+    """One request, redirects not followed."""
+    address = where.address or name
+    if scheme == "https":
+        conn: http.client.HTTPConnection = _Connection(
+            name, address, where.https_port, where.context()
+        )
+    else:
+        conn = http.client.HTTPConnection(address, where.http_port, timeout=TIMEOUT)
+    try:
+        headers = {"Host": name, "Accept-Encoding": accept_encoding or "identity"}
+        conn.request("GET", path, headers=headers)
+        response = conn.getresponse()
+        found: dict[str, str] = {}
+        for key, value in response.getheaders():
+            key = key.lower()
+            found[key] = f"{found[key]}, {value}" if key in found else value
+        return Answer(response.status, found, response.read())
+    finally:
+        conn.close()
+
+
+def script_problems(policy: str) -> list[str]:
+    """What a Content-Security-Policy allows scripts to do beyond the site's own files."""
+    directives: dict[str, list[str]] = {}
+    for part in policy.split(";"):
+        words = part.split()
+        if words:
+            directives.setdefault(words[0].lower(), words[1:])
+    if "default-src" not in directives and "script-src" not in directives:
+        return ["the policy has neither default-src nor script-src, so any script may run"]
+    found = []
+    for name in ("script-src", "script-src-elem", "script-src-attr", "default-src"):
+        if name == "default-src" and "script-src" in directives:
+            continue
+        for source in directives.get(name, []):
+            if source.lower() not in ("'none'", "'self'"):
+                found.append(f"{name} allows {source}")
+    return found
+
+
+def location_matches(location: str, name: str, to: str) -> bool:
+    return location in (to, f"https://{name}{to}")
+
+
+def check_headers(report: Report, where: str, answer: Answer, expected: dict[str, str]) -> None:
+    for key, value in expected.items():
+        got = answer.headers.get(key.lower())
+        report.expect(got == value, where, f"header {key} is {got!r}, expected {value!r}")
+    report.expect("server" not in answer.headers, where, "sends a Server header")
+    policy = answer.headers.get("content-security-policy")
+    if policy is not None:
+        for problem in script_problems(policy):
+            report.expect(False, where, f"Content-Security-Policy: {problem}")
+
+
+def linked_paths(html: bytes) -> set[str]:
+    """The site's own paths a page links to (href, src, srcset)."""
+    text = html.decode("utf-8", errors="replace")
+    found = set()
+    for value in re.findall(r"""(?:href|src|srcset)\s*=\s*["']?([^"'>]+)""", text):
+        for part in value.split(","):
+            path = part.split()[0] if part.split() else ""
+            if path.startswith("/") and not path.startswith("//"):
+                found.add(path.split("#")[0].split("?")[0])
+    return found
+
+
+def max_age(cache_control: str | None) -> int | None:
+    m = re.search(r"max-age=(\d+)", cache_control or "")
+    return int(m.group(1)) if m else None
+
+
+def check_pages(report: Report, where: Where, site: dict) -> None:
+    name = site["domain"]
+    expected = site.get("headers", {})
+    base = f"https://{name}"
+
+    page = fetch(where, "https", name, "/")
+    report.expect(page.status == 200, f"{base}/", f"status {page.status}, expected 200")
+    check_headers(report, f"{base}/", page, expected)
+    age = max_age(page.headers.get("cache-control"))
+    report.expect(
+        age is None or age <= SHORT_CACHE_MAX, f"{base}/", f"the page is cached for {age} s"
+    )
+
+    for encoding in ("zstd", "gzip"):
+        packed = fetch(where, "https", name, "/", accept_encoding=encoding)
+        got = packed.headers.get("content-encoding")
+        report.expect(got == encoding, f"{base}/", f"asked for {encoding}, got {got!r}")
+
+    for path in sorted(linked_paths(page.body)):
+        immutable = any(fnmatch.fnmatch(path, glob) for glob in site.get("immutable", []))
+        short = any(fnmatch.fnmatch(path, glob) for glob in site.get("short_cache", []))
+        if not (immutable or short):
+            continue
+        cache = fetch(where, "https", name, path).headers.get("cache-control")
+        if immutable:
+            report.expect(cache == IMMUTABLE, base + path, f"Cache-Control is {cache!r}")
+        else:
+            age = max_age(cache)
+            ok = age is not None and 0 < age <= SHORT_CACHE_MAX
+            report.expect(ok, base + path, f"Cache-Control is {cache!r}, expected a few days")
+
+    for entry in sorted(site.get("error_pages", []), key=lambda e: len(e["path"]), reverse=True):
+        path = entry["path"].rstrip("/") + MISSING
+        missing = fetch(where, "https", name, path)
+        report.expect(missing.status == 404, base + path, f"status {missing.status}, expected 404")
+        check_headers(report, base + path, missing, expected)
+        wanted = fetch(where, "https", name, entry["page"]).body
+        report.expect(missing.body == wanted, base + path, f"is not the page {entry['page']}")
+
+    for entry in site.get("redirects", []):
+        for path in (entry["from"].rstrip("/"), entry["from"].rstrip("/") + "/"):
+            answer = fetch(where, "https", name, path)
+            location = answer.headers.get("location", "")
+            ok = answer.status == 301 and location_matches(location, name, entry["to"])
+            report.expect(
+                ok,
+                base + path,
+                f"status {answer.status} to {location!r}, expected 301 to {entry['to']!r}",
+            )
+            check_headers(report, base + path, answer, expected)
+
+    text = fetch(where, "https", name, "/.well-known/security.txt")
+    if text.status == 200:
+        kind = text.headers.get("content-type", "").lower().replace(" ", "")
+        report.expect(
+            kind == "text/plain;charset=utf-8",
+            f"{base}/.well-known/security.txt",
+            f"Content-Type is {text.headers.get('content-type')!r}",
+        )
+
+    plain = fetch(where, "http", name, "/")
+    location = plain.headers.get("location", "")
+    ok = plain.status == 301 and location == f"https://{name}/"
+    report.expect(ok, f"http://{name}/", f"status {plain.status} to {location!r}, expected 301")
+
+    for alias in site.get("aliases", []):
+        answer = fetch(where, "https", alias, "/some/path")
+        location = answer.headers.get("location", "")
+        ok = answer.status == 301 and location == f"https://{name}/some/path"
+        report.expect(ok, f"https://{alias}/some/path", f"status {answer.status} to {location!r}")
+
+
+def handshake(
+    where: Where, name: str, version: ssl.TLSVersion, ciphers: str | None = None
+) -> tuple[str, str, dict] | None:
+    """A TLS handshake with exactly one version. None when the server refuses it."""
+    context = where.context()
+    context.minimum_version = context.maximum_version = version
+    if ciphers:
+        context.set_ciphers(ciphers)
+    elif version < ssl.TLSVersion.TLSv1_2:
+        # This computer's own rules would refuse the old versions before the server is asked.
+        context.set_ciphers("ALL:@SECLEVEL=0")
+    try:
+        with (
+            socket.create_connection((where.address or name, where.https_port), TIMEOUT) as sock,
+            context.wrap_socket(sock, server_hostname=name) as tls,
+        ):
+            cipher = tls.cipher()
+            return tls.version() or "", cipher[0] if cipher else "", tls.getpeercert() or {}
+    except (ssl.SSLError, ConnectionError):
+        return None
+
+
+def days_left(certificate: dict, now: datetime.datetime) -> int:
+    end = datetime.datetime.fromtimestamp(
+        ssl.cert_time_to_seconds(certificate["notAfter"]), tz=datetime.UTC
+    )
+    return (end - now).days
+
+
+def check_tls(report: Report, where: Where, site: dict, min_days: int) -> None:
+    name = site["domain"]
+    here = f"https://{name}"
+    with_tls = {"TLS 1.2": ssl.TLSVersion.TLSv1_2, "TLS 1.3": ssl.TLSVersion.TLSv1_3}
+    for label, version in with_tls.items():
+        done = handshake(where, name, version)
+        report.expect(done is not None, here, f"{label} is refused")
+        if done and version == ssl.TLSVersion.TLSv1_2:
+            report.expect(done[1] in TLS12_SUITES, here, f"TLS 1.2 uses the suite {done[1]}")
+        if done and version == ssl.TLSVersion.TLSv1_3:
+            left = days_left(done[2], datetime.datetime.now(datetime.UTC))
+            report.expect(left >= min_days, here, f"the certificate has {left} day(s) left")
+    for label, version in {
+        "TLS 1.0": ssl.TLSVersion.TLSv1,
+        "TLS 1.1": ssl.TLSVersion.TLSv1_1,
+    }.items():
+        report.expect(handshake(where, name, version) is None, here, f"{label} is accepted")
+    weak = handshake(where, name, ssl.TLSVersion.TLSv1_2, ciphers=WEAK_SUITES)
+    report.expect(weak is None, here, f"accepts the weak suite {weak[1] if weak else ''}")
+
+
+def check_site(where: Where, site: dict, min_days: int) -> list[str]:
+    report = Report()
+    try:
+        check_tls(report, where, site, min_days)
+        check_pages(report, where, site)
+    except (OSError, http.client.HTTPException) as error:
+        report.problems.append(f"https://{site['domain']}: does not answer ({error})")
+    return report.problems
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("expect", type=Path, help="the JSON file that says what to expect")
+    parser.add_argument("--connect", help="an address to reach every site at, instead of DNS")
+    parser.add_argument("--http-port", type=int, default=80)
+    parser.add_argument("--https-port", type=int, default=443)
+    parser.add_argument("--cafile", help="a CA to trust instead of this computer's")
+    parser.add_argument("--min-cert-days", type=int, default=14)
+    args = parser.parse_args()
+
+    try:
+        sites = json.loads(args.expect.read_text(encoding="utf-8"))["sites"]
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"site_check: cannot read {args.expect}: {error!r}", file=sys.stderr)
+        sys.exit(2)
+
+    where = Where(args.connect, args.http_port, args.https_port, args.cafile)
+    failed = False
+    for site in sites:
+        problems = check_site(where, site, args.min_cert_days)
+        if problems:
+            failed = True
+            for problem in problems:
+                print(f"site_check: {problem}", file=sys.stderr)
+        else:
+            print(f"site_check: {site['domain']} answers as expected")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()
