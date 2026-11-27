@@ -9,4 +9,44 @@
 #
 # The scan runs with exactly these rules switched off; every other failing rule fails the
 # run. An entry is never added to get a run green without the owner.
-hardening_exceptions: []
+hardening_exceptions:
+  - rule: partition_for_home
+    reason: >-
+      The provider's image has one partition for everything, and the server is set up
+      from that image by one command; only the admin and the upload accounts have a
+      home, and none of them stores data there.
+    date: 2026-11-27
+    approved_by: Niklas Tshiang Tshiananga
+  - rule: partition_for_var
+    reason: >-
+      The provider's image has one partition for everything, and the server is set up
+      from that image by one command; the sites are static files that the next upload
+      brings back.
+    date: 2026-11-27
+    approved_by: Niklas Tshiang Tshiananga
+  - rule: partition_for_var_tmp
+    reason: >-
+      The provider's image has one partition for everything, and the server is set up
+      from that image by one command; /tmp is a file system of its own in memory, and
+      nothing else writes temporary files.
+    date: 2026-11-27
+    approved_by: Niklas Tshiang Tshiananga
+  - rule: partition_for_var_log
+    reason: >-
+      The provider's image has one partition for everything, and the server is set up
+      from that image by one command; the journal limits its own size, and no access log
+      is written.
+    date: 2026-11-27
+    approved_by: Niklas Tshiang Tshiananga
+  - rule: partition_for_var_log_audit
+    reason: >-
+      The provider's image has one partition for everything, and the server is set up
+      from that image by one command; auditd limits the size of its log itself.
+    date: 2026-11-27
+    approved_by: Niklas Tshiang Tshiananga
+  - rule: service_systemd-journal-upload_enabled
+    reason: >-
+      The rule sends the journal to a second server that collects logs. There is one
+      server and no such host; the logs stay in the journal on the server.
+    date: 2026-11-27
+    approved_by: Niklas Tshiang Tshiananga

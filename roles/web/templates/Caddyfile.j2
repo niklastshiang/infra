@@ -60,14 +60,23 @@ http:// {
 	@security_txt path /.well-known/security.txt
 	header @security_txt Content-Type "text/plain; charset=utf-8"
 	file_server
+	# An error page is only served when its file is there. Without it the answer is the bare
+	# status with the headers; asking for a missing page here would lose the headers.
 	handle_errors 404 {
 		import site{{ loop.index }}_headers
 {% for page in (site.error_pages | default([])) | sort(attribute='path', reverse=true) %}
-		handle {{ page.path }}* {
+		@page{{ loop.index }} {
+			path {{ page.path }}*
+			file {{ page.page }}
+		}
+		handle @page{{ loop.index }} {
 			rewrite * {{ page.page }}
 			file_server
 		}
 {% endfor %}
+	}
+	handle_errors {
+		import site{{ loop.index }}_headers
 	}
 }
 {% for alias in site.aliases | default([]) %}

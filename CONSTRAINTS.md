@@ -28,6 +28,10 @@ Checked by `uv run --locked python scripts/floor_guard.py` (diff-based, exit 0 c
 | Coverage | Line coverage >= 95 % of the Python in `scripts/` | `uv run --locked pytest -q --cov --cov-fail-under=95` | task, full |
 | Version | The version is an integer and the same everywhere it appears | a test in the suite | task, full |
 | Machine | Against a fresh AlmaLinux 10.3 machine the command ends without a failure, and a second run changes nothing | `scripts/vm.sh run` | full |
+| CIS | No rule of CIS Level 2 Server fails outside `hardening/exceptions.yml` (six rules, approved on 2026-11-27) | the command itself (`roles/hardening`), in the machine test | full |
+| Lynis | No warning; hardening index >= 83 (measured on 2026-11-27, must not fall) | the command itself (`roles/audit`), in the machine test | full |
+| SSH | ssh-audit reports no failure and no warning | the command itself (`roles/audit`), in the machine test | full |
+| Sites | Every site answers as specified: headers, redirects, error pages, TLS, caching | the command itself (`scripts/site_check.py`), in the machine test | full |
 | Secrets | No secrets anywhere in the git history | `gitleaks git . --redact --no-banner` | full (CI) |
 
 Reasons:
@@ -40,6 +44,7 @@ Reasons:
 | Metric | Today | Direction |
 |--------|-------|-----------|
 | The finished server against CIS Level 2 Server, ssh-audit, Lynis, Mozilla Observatory and securityheaders.com (ADR 0006) | no server yet | every check enforced in `full` or in the command itself, from the spec on |
+| Of these, enforced since 2026-11-27 (table above): CIS, ssh-audit, Lynis. Mozilla Observatory and securityheaders.com need the public server | no server yet | A+ at both, checked at go-live |
 | Files a run fetches that are pinned by version but not by hash | 1 (the collection `ansible.posix`) | 0 |
 
 ## Exceptions

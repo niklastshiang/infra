@@ -11,8 +11,10 @@ nothing the server's configuration says about itself.
 
 The file: {"sites": [{"domain": "…", "aliases": ["…"], "headers": {"name": "value"},
 "redirects": [{"from": "/a", "to": "/b/"}], "error_pages": [{"path": "/", "page": "/404.html"}],
-"immutable": ["/css/*.css"], "short_cache": ["/fonts/*"]}]}. Everything but "domain" may be
-left out.
+"immutable": ["/css/*.css"], "short_cache": ["/fonts/*"], "empty": false}]}. Everything but
+"domain" may be left out. "empty" says that nobody has uploaded the site yet: its start page
+must then answer 404, and its pages, compression and caching are not checked. TLS, the
+headers and every redirect are.
 
 Exit 0 = every site answers as expected, 1 = at least one difference (each is named),
 2 = the check could not run. Standard library only.
@@ -166,14 +168,48 @@ def max_age(cache_control: str | None) -> int | None:
     return int(m.group(1)) if m else None
 
 
+def check_redirects(report: Report, where: Where, site: dict) -> None:
+    """What a site answers without any of its files: the redirects, plain HTTP, the aliases."""
+    name = site["domain"]
+    expected = site.get("headers", {})
+    base = f"https://{name}"
+
+    for entry in site.get("redirects", []):
+        for path in (entry["from"].rstrip("/"), entry["from"].rstrip("/") + "/"):
+            answer = fetch(where, "https", name, path)
+            location = answer.headers.get("location", "")
+            ok = answer.status == 301 and location_matches(location, name, entry["to"])
+            report.expect(
+                ok,
+                base + path,
+                f"status {answer.status} to {location!r}, expected 301 to {entry['to']!r}",
+            )
+            check_headers(report, base + path, answer, expected)
+
+    plain = fetch(where, "http", name, "/")
+    location = plain.headers.get("location", "")
+    ok = plain.status == 301 and location == f"https://{name}/"
+    report.expect(ok, f"http://{name}/", f"status {plain.status} to {location!r}, expected 301")
+
+    for alias in site.get("aliases", []):
+        answer = fetch(where, "https", alias, "/some/path")
+        location = answer.headers.get("location", "")
+        ok = answer.status == 301 and location == f"https://{name}/some/path"
+        report.expect(ok, f"https://{alias}/some/path", f"status {answer.status} to {location!r}")
+
+
 def check_pages(report: Report, where: Where, site: dict) -> None:
     name = site["domain"]
     expected = site.get("headers", {})
     base = f"https://{name}"
 
     page = fetch(where, "https", name, "/")
-    report.expect(page.status == 200, f"{base}/", f"status {page.status}, expected 200")
+    status = 404 if site.get("empty") else 200
+    report.expect(page.status == status, f"{base}/", f"status {page.status}, expected {status}")
     check_headers(report, f"{base}/", page, expected)
+    if site.get("empty"):
+        check_redirects(report, where, site)
+        return
     age = max_age(page.headers.get("cache-control"))
     report.expect(
         age is None or age <= SHORT_CACHE_MAX, f"{base}/", f"the page is cached for {age} s"
@@ -205,18 +241,6 @@ def check_pages(report: Report, where: Where, site: dict) -> None:
         wanted = fetch(where, "https", name, entry["page"]).body
         report.expect(missing.body == wanted, base + path, f"is not the page {entry['page']}")
 
-    for entry in site.get("redirects", []):
-        for path in (entry["from"].rstrip("/"), entry["from"].rstrip("/") + "/"):
-            answer = fetch(where, "https", name, path)
-            location = answer.headers.get("location", "")
-            ok = answer.status == 301 and location_matches(location, name, entry["to"])
-            report.expect(
-                ok,
-                base + path,
-                f"status {answer.status} to {location!r}, expected 301 to {entry['to']!r}",
-            )
-            check_headers(report, base + path, answer, expected)
-
     text = fetch(where, "https", name, "/.well-known/security.txt")
     if text.status == 200:
         kind = text.headers.get("content-type", "").lower().replace(" ", "")
@@ -226,16 +250,7 @@ def check_pages(report: Report, where: Where, site: dict) -> None:
             f"Content-Type is {text.headers.get('content-type')!r}",
         )
 
-    plain = fetch(where, "http", name, "/")
-    location = plain.headers.get("location", "")
-    ok = plain.status == 301 and location == f"https://{name}/"
-    report.expect(ok, f"http://{name}/", f"status {plain.status} to {location!r}, expected 301")
-
-    for alias in site.get("aliases", []):
-        answer = fetch(where, "https", alias, "/some/path")
-        location = answer.headers.get("location", "")
-        ok = answer.status == 301 and location == f"https://{name}/some/path"
-        report.expect(ok, f"https://{alias}/some/path", f"status {answer.status} to {location!r}")
+    check_redirects(report, where, site)
 
 
 def handshake(
@@ -327,7 +342,8 @@ def main() -> None:
             for problem in problems:
                 print(f"site_check: {problem}", file=sys.stderr)
         else:
-            print(f"site_check: {site['domain']} answers as expected")
+            note = " (nothing uploaded yet: pages not checked)" if site.get("empty") else ""
+            print(f"site_check: {site['domain']} answers as expected{note}")
     sys.exit(1 if failed else 0)
 
 

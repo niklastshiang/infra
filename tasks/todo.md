@@ -179,7 +179,9 @@ files, M three to five.
   - Files: `roles/hardening/`, `.github/workflows/check.yml`
   - Size: M · Depends on: hardening-2
 
-- [ ] **hardening-4: Every remaining rule passes or is an approved exception**
+- [x] **hardening-4: Every remaining rule passes or is an approved exception** (2026-11-27;
+  six exceptions approved by the owner, root and the boot menu get the admin's password,
+  the role is part of `site.yml`)
   - Acceptance: Each rule that still fails is either fixed by a task in the role or put to the
     owner with its reason. The scan reports no failing rule outside the file.
   - Verify: machine test; the owner's approval is in each entry.
@@ -199,13 +201,13 @@ files, M three to five.
     about ten minutes with it), and put the hardening checks into `tests/vm/verify.sh`.
 
 ### Checkpoint: hardening
-- [ ] Success criterion 2: no failing rule outside the approved exceptions
-- [ ] The provider question has its memory figures
+- [x] Success criterion 2: no failing rule outside the approved exceptions
+- [x] The provider question has its memory figures
 - [ ] Review with the owner
 
 ## Phase 6: audit
 
-- [ ] **audit-1: Lynis as the second opinion**
+- [x] **audit-1: Lynis as the second opinion** (2026-11-27; index 83)
   - Acceptance: Lynis 3.1.7, fetched by its checksum, runs on the server at the end of the
     command. A warning fails the run; the hardening index is recorded in `CONSTRAINTS.md` and
     must not fall.
@@ -213,7 +215,7 @@ files, M three to five.
   - Files: `roles/audit/`, `CONSTRAINTS.md`
   - Size: S · Depends on: hardening-4
 
-- [ ] **audit-2: The audit is the last part of the command**
+- [x] **audit-2: The audit is the last part of the command** (2026-11-27)
   - Acceptance: After the roles, the run does the CIS scan, Lynis, ssh-audit and
     `site_check.py` for every site of the list, writes the reports to `reports/<host>/<date>/`
     and ends red when one fails.

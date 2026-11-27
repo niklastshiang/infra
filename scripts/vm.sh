@@ -6,7 +6,8 @@
 #                         (as root on a fresh machine; VM_USER=admin after the command ran)
 #   scripts/vm.sh run     the machine test: a fresh machine, the command twice, the checks of
 #                         tests/vm/verify.sh, machine removed
-#   scripts/vm.sh play    the command once against the machine that is up
+#   scripts/vm.sh play    the command once against the machine that is up; further words go
+#                         to ansible-playbook: scripts/vm.sh play -e audit_lynis_min_index=99
 #   scripts/vm.sh verify  the checks alone, against the machine that is up
 #   scripts/vm.sh down    remove the machine and everything it wrote
 #
@@ -82,6 +83,8 @@ webservers:
       ansible_port: $(port)
       ansible_ssh_private_key_file: $PWD/$run/key
       ansible_ssh_common_args: -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
+      audit_http_port: $(port 80)
+      audit_https_port: $(port 443)
 INVENTORY
       echo "vm.sh: $name is up, SSH on 127.0.0.1:$(port)" >&2
       return
@@ -91,6 +94,11 @@ INVENTORY
   podman logs "$name" 2>&1 | tail -20 >&2 || true
   tail -30 "$run/console.log" >&2 || true
   fail "$name did not answer on SSH within five minutes"
+}
+
+upload() { # upload <folder> <account> <path on the server>, the way a site's CI does it
+  rsync --archive --delete --checksum \
+    -e "ssh -i $run/key -p $(port) ${ssh_options[*]}" "$1" "$2@127.0.0.1:$3"
 }
 
 down() {
@@ -108,13 +116,18 @@ machine_test() {
     echo "vm.sh: the $pass run" >&2
     play | tee "$run/$pass.log"
     uv run --locked python scripts/run_result.py "--$pass" "$run/$pass.log"
+    # The first run audits sites nobody has uploaded yet, the second one sites with their files.
+    if [[ "$pass" == first ]]; then
+      upload tests/vm/site/ deploy-site-test ""
+      upload tests/vm/site/ deploy-other-test ""
+    fi
   done
   verify
 }
 
 play() {
   uv run --locked ansible-playbook -i "$run/inventory.yml" site.yml \
-    -e @tests/vm/vars.yml -e "vm_key='$(cat "$run/key.pub")'"
+    -e @tests/vm/vars.yml -e "vm_key='$(cat "$run/key.pub")'" "$@"
 }
 
 verify() {
@@ -127,7 +140,7 @@ case "${1:-}" in
   up) up ;;
   ssh) shift; on_machine "$@" ;;
   run) machine_test ;;
-  play) play ;;
+  play) shift; play "$@" ;;
   verify) verify ;;
   down) down ;;
   *) fail "use up, ssh, run, play, verify or down" ;;

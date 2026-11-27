@@ -1,0 +1,36 @@
+---
+# The last part of the command (SPEC.md, "audit"). Each check ends the run red when it fails,
+# after its report is written, so a red run can be read up.
+- name: The day of this run names its reports
+  ansible.builtin.set_fact:
+    audit_dir: "{{ audit_reports }}/{{ now(utc=true, fmt='%Y-%m-%d') }}"
+
+- name: The folder for the reports exists on this computer
+  ansible.builtin.file:
+    path: "{{ audit_dir }}"
+    state: directory
+    mode: "0700"
+  delegate_to: localhost
+  become: false
+
+# CIS: roles/hardening measured the server at its end and stopped the run on a failing rule.
+- name: The CIS scan's results are kept with the reports
+  ansible.builtin.fetch:
+    src: "{{ hardening_results }}/{{ item }}"
+    dest: "{{ audit_dir }}/cis-{{ item }}"
+    flat: true
+  loop:
+    - results.xml
+    - report.html
+  changed_when: false
+
+- name: Lynis
+  ansible.builtin.import_tasks: lynis.yml
+
+- name: The sites, asked from outside
+  ansible.builtin.import_tasks: sites.yml
+
+# Last of all: ssh-audit opens many connections, and sshd then keeps this computer out for a
+# short while (PerSourcePenalties).
+- name: SSH, measured from outside
+  ansible.builtin.import_tasks: ssh.yml

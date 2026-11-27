@@ -1,0 +1,77 @@
+---
+# A site nobody has uploaded yet cannot show its pages. Everything else is still checked for
+# it: TLS, the headers, the redirects (scripts/site_check.py, "empty").
+- name: Find out which sites have their files
+  ansible.builtin.stat:
+    path: "{{ web_root }}/{{ item.domain }}/index.html"
+  loop: "{{ sites }}"
+  loop_control:
+    label: "{{ item.domain }}"
+  register: audit_site_files
+
+- name: What every site has to answer is written down
+  ansible.builtin.copy:
+    content: "{{ {'sites': audit_expected} | to_nice_json }}\n"
+    dest: "{{ audit_dir }}/expect.json"
+    mode: "0600"
+  vars:
+    audit_expected: >-
+      {%- set out = [] -%}
+      {%- for found in audit_site_files.results -%}
+      {%- set site = found.item -%}
+      {%- set headers = {'Strict-Transport-Security': audit_hsts[site.hsts | default('trial')],
+                         'Content-Security-Policy': site.csp | default(audit_default_csp)}
+                        | combine(audit_headers) -%}
+      {%- set _ = out.append({
+            'domain': site.domain,
+            'aliases': site.aliases | default([]),
+            'headers': headers,
+            'redirects': site.redirects | default([]),
+            'error_pages': site.error_pages | default([]),
+            'immutable': site.immutable | default([]),
+            'short_cache': site.short_cache | default([]),
+            'empty': not found.stat.exists}) -%}
+      {%- endfor -%}
+      {{ out }}
+  delegate_to: localhost
+  become: false
+  changed_when: false
+
+# Only the test machine: Caddy's own CA signed its certificates, so the check has to know it.
+- name: The certificate of Caddy's own CA is fetched
+  ansible.builtin.fetch:
+    src: /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt
+    dest: "{{ audit_dir }}/caddy-root.crt"
+    flat: true
+  changed_when: false
+  when: web_tls_internal
+
+# Ends with 0 when every site answers as expected and with 1 when one does not.
+- name: Every site is asked from this computer
+  ansible.builtin.command:
+    argv: >-
+      {{ [ansible_playbook_python, playbook_dir + '/scripts/site_check.py', audit_dir + '/expect.json',
+          '--connect', audit_connect, '--http-port', audit_http_port | string,
+          '--https-port', audit_https_port | string]
+         + (['--cafile', audit_dir + '/caddy-root.crt', '--min-cert-days', '0'] if web_tls_internal
+            else ['--min-cert-days', audit_min_cert_days | string]) }}
+  register: audit_sites
+  changed_when: false
+  failed_when: audit_sites.rc not in [0, 1]
+  delegate_to: localhost
+  become: false
+
+- name: The answer is kept with the reports
+  ansible.builtin.copy:
+    content: "{{ audit_sites.stdout }}\n{{ audit_sites.stderr }}\n"
+    dest: "{{ audit_dir }}/sites.txt"
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+
+- name: Every site answers as specified
+  ansible.builtin.assert:
+    that: audit_sites.rc == 0
+    fail_msg: "{{ audit_sites.stderr }}"
+    success_msg: "{{ audit_sites.stdout }}"

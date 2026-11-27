@@ -15,3 +15,8 @@ hardening_results: /var/lib/infra/cis
 # /tmp is memory-backed, so that it is a file system of its own (CIS) without a partition.
 # Nothing can be executed from it. It may take up to this share of the memory.
 hardening_tmp_size: 50%
+
+# root and the boot menu get the admin's password once, so that neither is open (CIS). Both
+# are only of use at the provider's console: root cannot log in over SSH.
+hardening_password: "{{ base_admin_password }}"
+hardening_grub_password_file: /boot/grub2/user.cfg

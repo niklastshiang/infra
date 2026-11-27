@@ -81,6 +81,8 @@ def handler_for(faults: set[str], plain: bool):
                     else f"https://{NAME}{path}"
                 )
                 return self.answer(301, Location=target)
+            if "empty" in faults and path not in ("/now", "/now/"):
+                return self.answer(404)
             if path == "/":
                 extra = {}
                 asked = self.headers.get("Accept-Encoding", "")
@@ -316,3 +318,35 @@ def test_the_command_cannot_run_without_a_readable_file(tmp_path, monkeypatch, c
 
 def test_a_site_needs_only_its_domain(serve):
     assert problems(serve(), {"domain": NAME}) == []
+
+
+EMPTY = {**SITE, "empty": True}
+
+
+def test_a_site_without_files_is_checked_for_everything_but_its_pages(serve):
+    assert problems(serve("empty"), EMPTY) == []
+
+
+def test_a_site_without_files_still_shows_a_wrong_header(serve):
+    found = problems(serve("empty", "header-missing"), EMPTY)
+    assert sum("X-Content-Type-Options" in p for p in found) == 3  # the 404, /now, /now/
+
+
+def test_a_site_without_files_still_shows_a_wrong_redirect(serve):
+    found = problems(serve("empty", "redirect-status", "http-308", "alias-wrong"), EMPTY)
+    assert len(found) == 4, found  # /now, /now/, http, the alias
+
+
+def test_a_site_that_has_files_is_not_taken_for_one_without(serve):
+    assert "https://site.test/: status 200, expected 404" in problems(serve(), EMPTY)
+
+
+def test_a_site_that_lost_its_files_is_a_problem(serve):
+    assert "https://site.test/: status 404, expected 200" in problems(serve("empty"))
+
+
+def test_the_command_says_what_it_did_not_check(serve, tmp_path, monkeypatch, capsys):
+    path = tmp_path / "expect.json"
+    path.write_text(json.dumps({"sites": [EMPTY]}))
+    assert run_main(monkeypatch, *arguments(serve("empty"), path)) == 0
+    assert "nothing uploaded yet" in capsys.readouterr().out

@@ -38,11 +38,19 @@
         ansible_user: "{{ 'root' if base_admin_login.unreachable | default(false) else base_admin_user }}"
         ansible_become: "{{ not (base_admin_login.unreachable | default(false)) }}"
         ansible_become_password: "{{ base_admin_password }}"
+        # What the prompt returned only lives for this play. The roles of the next one need it.
+        base_admin_password: "{{ base_admin_password }}"
       no_log: true
 
 - name: Set up the web servers
   hosts: webservers
+  # A setting that changed is put in force even when a later task stops the run.
+  force_handlers: true
+  vars_files:
+    - hardening/exceptions.yml
   roles:
     - role: base
     - role: web
     - role: deploy
+    - role: hardening
+    - role: audit

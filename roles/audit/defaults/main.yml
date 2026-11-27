@@ -1,0 +1,47 @@
+---
+# Lynis, the second opinion next to the CIS scan (ADR 0006). It comes from the tag of the
+# project's own repository: the project's download server refuses Ansible (403, seen on
+# 2026-11-27). The checksum is the one of that archive, read on 2026-11-27; its files are the
+# same as those of the archive on https://cisofy.com/downloads/lynis/ (SHA-256 b5314a07…,
+# compared on the same day). An update is its own commit.
+audit_lynis_version: 3.1.7
+audit_lynis_url: "https://github.com/CISOfy/lynis/archive/refs/tags/{{ audit_lynis_version }}.tar.gz"
+audit_lynis_sha256: 48d829d0dc2c583a3e838cc09a7190b69a3af844bcb913c7cf9c0226b04b95c5
+audit_lynis_dir: "/opt/lynis-{{ audit_lynis_version }}"
+audit_lynis_out: /var/lib/infra/lynis
+
+# Lynis' hardening index of a finished server, recorded in CONSTRAINTS.md. It must not fall.
+audit_lynis_min_index: 83
+
+# Where the reports go on the control computer. They describe the server in detail and are
+# not committed (.gitignore).
+audit_reports: "{{ playbook_dir }}/reports/{{ inventory_hostname }}"
+
+# Where the checks from outside reach this server: its own address, not what DNS says, so
+# that a server is measured before a domain points to it.
+audit_connect: "{{ ansible_host | default(inventory_hostname) }}"
+audit_ssh_port: "{{ ansible_port | default(22) }}"
+audit_http_port: 80
+audit_https_port: 443
+audit_min_cert_days: 14
+
+# The headers every answer must carry, written out here once more on purpose
+# (docs/security-headers.md of the website repository): the check must not read what it
+# expects from the settings that produce it (roles/web). Strict-Transport-Security and
+# Content-Security-Policy follow from the site's entry.
+audit_hsts:
+  trial: max-age=300
+  full: max-age=63072000; includeSubDomains; preload
+audit_default_csp: >-
+  default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none';
+  form-action 'none'; frame-ancestors 'none'
+audit_headers:
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: >-
+    accelerometer=(), autoplay=(), browsing-topics=(), camera=(), display-capture=(),
+    encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(),
+    microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(),
+    screen-wake-lock=(), usb=(), xr-spatial-tracking=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin

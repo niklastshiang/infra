@@ -53,3 +53,8 @@
     name: caddy
     enabled: true
     state: started
+
+# Now, not at the end of the run: the audit asks the sites later in this run, and a run that
+# stops in between would otherwise leave Caddy with the configuration from before.
+- name: Caddy uses the configuration that was just written
+  ansible.builtin.meta: flush_handlers

@@ -1,0 +1,65 @@
+---
+- name: The folders for Lynis and its reports exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - "{{ audit_lynis_dir }}"
+    - "{{ audit_lynis_out }}"
+
+- name: Lynis is downloaded and has the pinned checksum
+  ansible.builtin.get_url:
+    url: "{{ audit_lynis_url }}"
+    dest: "{{ audit_lynis_out }}/lynis-{{ audit_lynis_version }}.tar.gz"
+    checksum: "sha256:{{ audit_lynis_sha256 }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Lynis is unpacked
+  ansible.builtin.unarchive:
+    src: "{{ audit_lynis_out }}/lynis-{{ audit_lynis_version }}.tar.gz"
+    dest: "{{ audit_lynis_dir }}"
+    remote_src: true
+    owner: root
+    group: root
+    creates: "{{ audit_lynis_dir }}/lynis-{{ audit_lynis_version }}/lynis"
+
+- name: Lynis looks at the whole system
+  ansible.builtin.command:
+    cmd: >-
+      ./lynis audit system --cronjob --no-colors
+      --logfile {{ audit_lynis_out }}/lynis.log --report-file {{ audit_lynis_out }}/report.dat
+    chdir: "{{ audit_lynis_dir }}/lynis-{{ audit_lynis_version }}"
+  changed_when: false
+
+- name: Lynis' report is kept with the reports
+  ansible.builtin.fetch:
+    src: "{{ audit_lynis_out }}/{{ item }}"
+    dest: "{{ audit_dir }}/lynis-{{ item }}"
+    flat: true
+  loop:
+    - report.dat
+    - lynis.log
+  changed_when: false
+
+- name: Lynis' findings are read
+  ansible.builtin.set_fact:
+    audit_lynis_warnings: "{{ audit_lynis_report | regex_findall('(?m)^warning\\[\\]=(.*)$') }}"
+    audit_lynis_index: "{{ audit_lynis_report | regex_search('(?m)^hardening_index=(\\d+)$', '\\1') | first | int }}"
+  vars:
+    audit_lynis_report: "{{ lookup('ansible.builtin.file', audit_dir + '/lynis-report.dat') }}"
+
+- name: Lynis has no warning, and its hardening index has not fallen
+  ansible.builtin.assert:
+    that:
+      - audit_lynis_warnings | length == 0
+      - audit_lynis_index | int >= audit_lynis_min_index | int
+    fail_msg: >-
+      Lynis: {{ audit_lynis_warnings | length }} warning(s): {{ audit_lynis_warnings | join(' / ') }}.
+      Hardening index {{ audit_lynis_index }}, recorded {{ audit_lynis_min_index }}.
+      The report is {{ audit_dir }}/lynis-report.dat.
+    success_msg: "Lynis: no warning, hardening index {{ audit_lynis_index }}"

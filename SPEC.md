@@ -193,9 +193,13 @@ with 404.
   date and "approved by the owner". The scan runs with exactly these rules switched off. A rule
   that fails and has no exception fails the run. The role refuses an entry without a reason
   or an approval.
-- Expected exceptions, each still to be approved by the owner when the first scan shows it:
-  the separate partitions for `/var`, `/var/tmp`, `/var/log`, `/var/log/audit` and `/home`
-  (a cloud image has one), and sending logs to a remote log host (there is none).
+- The exceptions the owner approved on 2026-11-27, six of 439 rules: the separate partitions
+  for `/var`, `/var/tmp`, `/var/log`, `/var/log/audit` and `/home` (the provider's image has
+  one), and sending logs to a remote log host (there is none).
+- **root and the boot menu** get the admin's password once, the first time the role finds them
+  without one (CIS; the owner, 2026-11-27). Both only matter at the provider's console: root
+  cannot log in over SSH, and starting the server needs no password, only changing a boot
+  entry does. Afterwards both are the owner's to change.
 - `base` and `hardening` must agree: nothing in `hardening` may lock the admin out or close a
   port that `base` opens.
 
@@ -209,6 +213,17 @@ The last part of the command. Each check ends the run red when it fails.
 | ssh-audit | the control computer | no failure and no warning |
 | Lynis | the server | no warning; the hardening index is recorded and must not fall |
 | HTTP and TLS check (`scripts/site_check.py`) | the control computer | for every site: the headers exactly as specified on a page, a 404 and a redirect; no script allowed beyond the site's own files (no inline script, no `eval`, no other host); every redirect of the list; the 404 pages; TLS 1.0 and 1.1 refused, 1.2 and 1.3 accepted; HTTP answers 301; compression; cache headers; no `Server` header |
+
+- The checks from outside ask the server at its own address, not at what DNS says, so a
+  server is measured before a domain points to it.
+- A site nobody has uploaded yet is checked for everything but its pages: TLS, the headers on
+  its 404 and every redirect. The run says so for each such site.
+- What the check expects is written down in `roles/audit` once more and not read from the
+  settings of `roles/web`, so a mistake there cannot pass as its own measure.
+- Lynis comes from the 3.1.7 tag of its project's repository, pinned by checksum. Its
+  hardening index on the finished test machine is 83 (2026-11-27).
+- After ssh-audit the run waits until the server lets the control computer in again: sshd
+  keeps an address out for a short while after that many connections.
 
 The reports go to `reports/<host>/<date>/` on the control computer. They describe the server
 in detail and are not committed.
@@ -392,11 +407,11 @@ The owner, on 2026-11-26:
 
 ## Open Questions
 
-1. **The provider** (ADR 0001) is open. One more point for it: an OpenSCAP scan and AIDE need
-   memory, and 1 GB (Hetzner's CPX02) may be too little; a plan with 2 to 4 GB is the safer
-   choice. To be measured on the test machine.
-2. **The admin's name** on the server, and whether the owner types the password at each run
-   or wants it read from his password manager. The owner decides later; `base` needs it.
+1. **The provider** (ADR 0001) is open. Measured on the test machine (2026-11-26): 1 GB of
+   memory is enough for the setup, the OpenSCAP scan and AIDE.
+2. **The admin** is `phantomias` (the owner, 2026-11-27). Still open: the owner's public SSH
+   key, and whether the password is typed at each run (built) or read from the password
+   manager.
 3. **Headers and redirects live here,** in the site's entry, copied from the website
    repository's docs. A change to them is then a change in two repositories. Assumed; the
    owner wants to settle the headers later (2026-11-26), before `web` builds them. The titles

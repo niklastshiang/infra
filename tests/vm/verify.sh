@@ -73,10 +73,6 @@ must "all updates are installed, not only security fixes" as_root "grep -qx 'upg
 must "the server reboots when an update needs it" as_root "grep -qx 'reboot = when-needed' /etc/dnf/automatic.conf"
 
 # deploy: one upload account per site
-upload() { # upload <folder> <account> <path on the server>
-  rsync --archive --delete --checksum \
-    -e "ssh -i $run/key -p $(port) ${ssh_options[*]}" "$1" "$2@127.0.0.1:$3"
-}
 must "the upload account writes its site with rsync" upload tests/vm/site/ deploy-site-test ""
 must "the upload reached the site's folder" as_root "test -f /srv/www/site.test/index.html"
 must "the second site has an upload account of its own" upload tests/vm/site/ deploy-other-test ""
@@ -102,6 +98,20 @@ listing="$(curl --silent --cacert "$run/root.crt" --resolve "site.test:$(port 44
   --output /dev/null --write-out '%{http_code}' "https://site.test:$(port 443)/listing/")"
 [[ "$listing" == 404 ]] || fail "verify: a folder without an index page answers $listing, expected 404"
 echo "ok   a folder without an index page is not listed" >&2
+
+# hardening: CIS Level 2 Server
+exceptions="$(grep -c '^  - rule: ' hardening/exceptions.yml || true)"
+must "the last CIS scan found no failing rule" says "0" "grep -c '<result>fail</result>' /var/lib/infra/cis/results.xml"
+passed="$(as_root "grep -c '<result>pass</result>' /var/lib/infra/cis/results.xml" 2> /dev/null)"
+must "the scan measured the rules, not nothing" test "$passed" -ge 250
+must "the scan switches off exactly the rules of hardening/exceptions.yml" says "$exceptions" "grep -c 'selected=.false.' /etc/infra/cis-tailoring.xml"
+must "/tmp is a file system of its own" says "tmpfs" "findmnt -no FSTYPE /tmp"
+must "nothing can be executed from /tmp" as_root "findmnt -no OPTIONS /tmp | grep -qw noexec"
+must "the audit service runs and starts with the server" as_root "systemctl is-active -q auditd && systemctl is-enabled -q auditd"
+must_not "the second log service is not installed" as_root "rpm -q rsyslog"
+must "root has a password" as_root "passwd --status root | cut -d' ' -f2 | grep -q '^P'"
+must "the boot menu has a password" as_root "grep -q '^GRUB2_PASSWORD=grub\.pbkdf2\.sha512\.' /boot/grub2/user.cfg"
+must "only root reads the boot menu's password" says "600 root" "stat -c '%a %U' /boot/grub2/user.cfg"
 
 # base: SSH, measured from outside. Last of all checks: ssh-audit opens many connections, and
 # sshd then keeps this address out for a short while (PerSourcePenalties).

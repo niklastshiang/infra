@@ -1,0 +1,45 @@
+---
+# ssh-audit ends with 0 when all is well, with 2 on a warning and with 3 on a failure.
+- name: The server is asked what it offers (ssh-audit)
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python | dirname }}/ssh-audit"
+      - --no-colors
+      - -p
+      - "{{ audit_ssh_port }}"
+      - "{{ audit_connect }}"
+  register: audit_ssh
+  changed_when: false
+  failed_when: audit_ssh.rc not in [0, 2, 3]
+  delegate_to: localhost
+  become: false
+
+- name: The answer is kept with the reports
+  ansible.builtin.copy:
+    content: "{{ audit_ssh.stdout }}\n"
+    dest: "{{ audit_dir }}/ssh-audit.txt"
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+
+- name: No failure and no warning from ssh-audit
+  ansible.builtin.assert:
+    that:
+      - audit_ssh.rc == 0
+      - audit_ssh.stdout is not search('\[(fail|warn)\]')
+      - "audit_ssh.stdout is search('software. OpenSSH')"
+    fail_msg: >-
+      ssh-audit: {{ audit_ssh.stdout_lines | select('search', '\[(fail|warn)\]') | join(' / ') }}.
+      The report is {{ audit_dir }}/ssh-audit.txt.
+    success_msg: "ssh-audit: no failure and no warning"
+
+# So that the next run, or the owner, is not refused: wait until sshd lets this computer in
+# again.
+- name: Open the connection again
+  ansible.builtin.meta: reset_connection
+
+- name: The server lets this computer in again
+  ansible.builtin.wait_for_connection:
+    delay: 5
+    timeout: 180

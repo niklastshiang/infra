@@ -62,6 +62,9 @@
     name: rsyslog
     state: absent
 
+- name: Root and the boot menu have a password
+  ansible.builtin.import_tasks: passwords.yml
+
 - name: The folders for the tailoring file and the scan's results exist
   ansible.builtin.file:
     path: "{{ item }}"
@@ -149,6 +152,6 @@
     that: hardening_after.rc == 0
     fail_msg: >-
       These CIS rules fail and are not in hardening/exceptions.yml:
-      {{ hardening_after.stdout | regex_findall('Rule\s+xccdf_org\.ssgproject\.content_rule_(\S+)\n(?:.*\n){1,4}?Result\s+fail') | join(', ') }}.
+      {{ hardening_after.stdout | regex_findall('content_rule_(\S+)\s+Result\s+fail') | join(', ') }}.
       Fix them in a role, or put each to the owner as an exception.
     quiet: true
