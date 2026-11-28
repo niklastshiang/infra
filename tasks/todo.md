@@ -310,6 +310,10 @@ files, M three to five.
   - Verify: the owner follows it in golive-2 and golive-3; what was unclear is fixed.
   - Files: `docs/runbook.md`, `README.md`
   - Size: S · Depends on: audit-2, watch-3
+  - Written (2026-11-28), linked from the README. Open: the owner follows it (golive-3). CAA
+    allows Let's Encrypt and Sectigo (ZeroSSL, Caddy's fallback) and forbids wildcards; the
+    host key is compared before the first run, since a login that fails counts as a fresh
+    server.
 
 - [x] **golive-2: The first real server** (2026-11-28)
   - Note (2026-11-28): the owner rented a Windcloud VPS XS with Rocky Linux 10.3, at

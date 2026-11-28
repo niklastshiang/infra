@@ -29,6 +29,7 @@
   <a href="#-how-it-works">How it works</a> ·
   <a href="#-status">Status</a> ·
   <a href="#-build-it-yourself">Build it yourself</a> ·
+  <a href="docs/runbook.md">Runbook</a> ·
   <a href="docs/adr/">Decisions</a>
 </p>
 
