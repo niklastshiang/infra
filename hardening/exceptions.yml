@@ -50,3 +50,12 @@ hardening_exceptions:
       server and no such host; the logs stay in the journal on the server.
     date: 2026-11-27
     approved_by: Niklas Tshiang Tshiananga
+  - rule: ensure_redhat_gpgkey_installed
+    reason: >-
+      Rocky Linux's own content (scap-security-guide 0.1.82) asks for the package key
+      45a8b0f7-65d94130, while Rocky Linux 10.3 signs and installs with 6fedfc85-682ae1a9
+      and 2ebba43f-6a7b0932, so the rule cannot pass on Rocky Linux 10.3 (found on
+      2026-11-28). That every package is checked against a key stays measured by the rule
+      ensure_gpgcheck_globally_activated.
+    date: 2026-11-28
+    approved_by: Niklas Tshiang Tshiananga

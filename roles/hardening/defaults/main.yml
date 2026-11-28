@@ -1,8 +1,16 @@
 ---
-# The measure: CIS AlmaLinux OS 10 Benchmark, Level 2 Server, as the profile of the
-# scap-security-guide that the distribution ships (ADR 0006, confirmed in ADR 0008).
-hardening_datastream: /usr/share/xml/scap/ssg/content/ssg-almalinux10-ds.xml
+# The measure: the CIS Benchmark for the distribution, Level 2 Server, as the profile of the
+# scap-security-guide that it ships (ADR 0006, confirmed in ADR 0008). Both contents have the
+# same profile; only the file differs (ADR 0001, "Rocky Linux 10.3, measured").
+hardening_datastreams:
+  Rocky: /usr/share/xml/scap/ssg/content/ssg-rl10-ds.xml
+  AlmaLinux: /usr/share/xml/scap/ssg/content/ssg-almalinux10-ds.xml
+hardening_datastream: "{{ hardening_datastreams[ansible_facts['distribution']] }}"
 hardening_profile: xccdf_org.ssgproject.content_profile_cis
+
+# The kernel options CIS asks for in GRUB_CMDLINE_LINUX of /etc/default/grub. The remediation
+# sets them for the kernels and fixes the line, but cannot add it: Rocky's image has none.
+hardening_grub_cmdline: audit=1 audit_backlog_limit=8192
 
 # The rules that are switched off, each with its reason and the owner's approval. The list is
 # hardening/exceptions.yml and nowhere else; an entry is never added without the owner.

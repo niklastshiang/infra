@@ -1,6 +1,6 @@
 ---
-# The admin of the real servers. The keys are the owner's to set (SPEC.md, open question 2);
-# until then the command stops with a message that names them.
+# The admin of the real servers, with the owner's key ~/.ssh/id_ed25519_windcloud.pub
+# (the owner, 2026-11-28; SPEC.md, open question 2).
 base_admin_user: phantomias
-# base_admin_keys:
-#   - ssh-ed25519 AAAA… <the owner's public key>
+base_admin_keys:
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHUHYVywxji7gaRGx0/Q3iPoZjb475yLKJTur4F4qGBy phantomias

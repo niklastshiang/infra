@@ -272,6 +272,18 @@ files, M three to five.
   - Size: S · Depends on: audit-2, watch-3
 
 - [ ] **golive-2: The first real server**
+  - Note (2026-11-28): the owner rented a Windcloud VPS XS with Rocky Linux 10.3, at
+    37.230.128.87 and 2a0c:d480:c1c1:1286::1c; root logs in with the key
+    `~/.ssh/id_ed25519_windcloud`. Nothing has been run against it yet. Done the same day:
+    - `roles/hardening` chooses the CIS datastream by distribution and adds
+      `GRUB_CMDLINE_LINUX="audit=1 audit_backlog_limit=8192"` where the line is missing.
+    - Fresh machine tests against Rocky Linux 10.3 and AlmaLinux 10.3, nothing set by hand:
+      both green, the second run `changed=0`, all 49 checks of `tests/vm/verify.sh`, Lynis
+      without a warning at index 83. AlmaLinux's scan accepts the seventh exception.
+    - The owner chose Rocky Linux for the machine test and CI (ADR 0009) and confirmed
+      Windcloud (ADR 0001). The admin's key is `~/.ssh/id_ed25519_windcloud.pub`; the server is
+      in `inventory/hosts.yml`, with Let's Encrypt's staging service.
+    Next: the owner starts `uv run ansible-playbook site.yml` against the server.
   - Acceptance: ADR 0001 is decided, the owner has rented the server and started the command,
     and the audit is green. Certificates come from Let's Encrypt's staging service until then.
   - Verify: the run's reports.

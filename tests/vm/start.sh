@@ -3,7 +3,7 @@
 # small FAT disk labelled CIDATA, then QEMU in the foreground. The image itself is never changed.
 set -eu
 cd /run/vm
-qemu-img create -q -f qcow2 -b /cache/image.qcow2 -F qcow2 disk.qcow2 20G
+qemu-img create -q -f qcow2 -b "$VM_IMAGE" -F qcow2 disk.qcow2 20G
 truncate -s 1M seed.img
 mformat -i seed.img -v CIDATA ::
 mcopy -i seed.img user-data meta-data ::

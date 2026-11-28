@@ -14,6 +14,14 @@
   loop_control:
     label: "{{ item.rule | default('an entry without a rule') }}"
 
+- name: The distribution has a CIS content this role knows
+  ansible.builtin.assert:
+    that: ansible_facts['distribution'] in hardening_datastreams
+    fail_msg: >-
+      This role measures {{ hardening_datastreams | list | join(' and ') }}, not
+      {{ ansible_facts['distribution'] }} (ADR 0002).
+    quiet: true
+
 # audit-rules holds the tools that load audit rules. The profile's remediation needs them and
 # does not install them itself (found on 2026-11-26: 68 rules ended in an error without it).
 - name: The scanner, its content and the audit tools are installed
@@ -61,6 +69,22 @@
   ansible.builtin.dnf:
     name: rsyslog
     state: absent
+
+# Rocky's image has no such line, and then two rules fail after every remediation although
+# the options are in force (found on 2026-11-28). Where the line exists, the remediation keeps
+# it right; this task leaves it alone.
+- name: Find out whether the boot settings have a kernel command line
+  ansible.builtin.command:
+    cmd: grep -q '^GRUB_CMDLINE_LINUX=' /etc/default/grub
+  register: hardening_grub_cmdline_found
+  changed_when: false
+  failed_when: hardening_grub_cmdline_found.rc not in [0, 1]
+
+- name: The boot settings have a kernel command line with the audit options
+  ansible.builtin.lineinfile:
+    path: /etc/default/grub
+    line: GRUB_CMDLINE_LINUX="{{ hardening_grub_cmdline }}"
+  when: hardening_grub_cmdline_found.rc == 1
 
 - name: Root and the boot menu have a password
   ansible.builtin.import_tasks: passwords.yml

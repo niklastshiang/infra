@@ -35,17 +35,19 @@ Decided in ADR 0002 and 0003, checked on 2026-11-26.
 
 | Component | Version |
 |---|---|
-| AlmaLinux (Rocky Linux 10 as an equal replacement) | 10.3 |
+| Rocky Linux (AlmaLinux 10 as an equal replacement; ADR 0009) | 10.3 |
 | Caddy, from the COPR `@caddy/caddy` | 2.11.9 |
 | ansible-core | 2.22.0 |
 | Collection `ansible.posix` | 2.2.2 |
 | ansible-lint | 26.11.1 |
 | Python on the control computer, uv | 3.15, 0.13.10 |
-| OpenSCAP with `scap-security-guide` (from AlmaLinux) | 1.4.6, 0.1.82 |
+| OpenSCAP with `scap-security-guide` (from the distribution) | 1.4.6, 0.1.82 |
 | ssh-audit, Lynis | 3.9.0, 3.1.7 |
 
-The test machine (ADR 0008): QEMU 10.1.0 in an AlmaLinux 10.3 container pinned by digest, and
-the official AlmaLinux 10.3 "GenericCloud" image of 2026-11-16, pinned by its checksum.
+The test machine (ADR 0008, ADR 0009): QEMU 10.1.0 in an AlmaLinux 10.3 container pinned by
+digest, and the official Rocky Linux 10.3 "GenericCloud-Base" image of 2026-11-12, pinned by its
+checksum. `VM_DISTRO=almalinux` starts the official AlmaLinux 10.3 "GenericCloud" image of
+2026-11-16 instead.
 
 ## Modules
 
@@ -53,7 +55,7 @@ One spec, eight modules. A task is named by its module and a number (`web-3`).
 
 | Module | Responsibility | Depends on |
 |---|---|---|
-| `harness` | A throwaway AlmaLinux 10.3 machine to run the command against, on the owner's computer and in CI | – |
+| `harness` | A throwaway Rocky Linux 10.3 machine (or AlmaLinux 10.3) to run the command against, on the owner's computer and in CI | – |
 | `base` | The admin user, SSH, firewall, time, automatic updates with a reboot at night | harness |
 | `web` | Caddy, the list of sites, TLS, headers, redirects, compression, caching, error pages | base |
 | `deploy` | One restricted upload account per site, and what the site's repository needs to use it | web |
@@ -93,7 +95,7 @@ password typed is the one the admin gets; on every later run it is the one `sudo
   (decided by the owner on 2026-11-26: a security fix does not wait for a commit). The version
   in ADR 0003 is the one the server starts with; the audit records the one that runs.
   When an update needs a reboot, the server reboots between 02:00 and 03:00 UTC. Minor
-  releases of AlmaLinux (10.4 and later) arrive the same way.
+  releases of the distribution (10.4 and later) arrive the same way.
 
 ### web
 
@@ -177,9 +179,13 @@ with 404.
 
 ### hardening
 
-- The measure is the CIS AlmaLinux OS 10 Benchmark v1.0.0, Level 2 Server, as the profile of
-  the `scap-security-guide` that AlmaLinux ships (confirmed on a test machine on 2026-11-26,
-  ADR 0008).
+- The measure is the CIS Benchmark for the distribution, Level 2 Server, as the profile of the
+  `scap-security-guide` that it ships: `ssg-rl10-ds.xml` on Rocky Linux, `ssg-almalinux10-ds.xml`
+  (CIS AlmaLinux OS 10 Benchmark v1.0.0) on AlmaLinux. Both have the same profile
+  (`xccdf_org.ssgproject.content_profile_cis`); the role chooses the file by the distribution it
+  finds (confirmed on test machines on 2026-11-26 and 2026-11-28, ADR 0008, ADR 0001).
+- Where `/etc/default/grub` has no `GRUB_CMDLINE_LINUX` line (Rocky's image), the role adds it
+  with the audit options CIS asks for; the remediation cannot add the line, only fix it.
 - Remediation comes from that same content, so the rules that are applied and the rules that
   are measured cannot drift apart. Own tasks only where the content cannot do it: `/tmp` is
   kept in memory and nothing can be executed from it, the second log service (rsyslog) is
@@ -196,6 +202,9 @@ with 404.
 - The exceptions the owner approved on 2026-11-27, six of 439 rules: the separate partitions
   for `/var`, `/var/tmp`, `/var/log`, `/var/log/audit` and `/home` (the provider's image has
   one), and sending logs to a remote log host (there is none).
+- A seventh exception, approved by the owner on 2026-11-28, for Rocky Linux: the rule that asks
+  for the distribution's package key. Rocky's content names a key that Rocky Linux 10.3 does
+  not ship, so the rule cannot pass there. On AlmaLinux the rule has another name and passes.
 - **root and the boot menu** get the admin's password once, the first time the role finds them
   without one (CIS; the owner, 2026-11-27). Both only matter at the provider's console: root
   cannot log in over SSH, and starting the server needs no password, only changing a boot
@@ -322,7 +331,7 @@ Comments say why, in English. Commit messages in English.
 | Lint | ruff, ansible-lint (profile `production`), the floor guard | fast, task, full |
 | Unit | pytest for the Python in `scripts/`, 95 % line coverage | task, full |
 | Syntax | `ansible-playbook --syntax-check site.yml` | task, full |
-| Machine | The command runs twice against a fresh AlmaLinux 10.3 machine: the first run ends green, the second changes nothing, the audit passes, and a fixture site uploaded through its deploy account is served with the right headers, redirects and error pages | full |
+| Machine | The command runs twice against a fresh Rocky Linux 10.3 machine: the first run ends green, the second changes nothing, the audit passes, and a fixture site uploaded through its deploy account is served with the right headers, redirects and error pages | full |
 
 - The machine test is the proof that "one command, and the server stands" still holds. It runs
   in CI on every push, and on the owner's computer with the same script.
@@ -358,7 +367,7 @@ Comments say why, in English. Commit messages in English.
 
 ## Success Criteria
 
-1. On a fresh AlmaLinux 10.3 machine, `uv run ansible-playbook site.yml` ends green, and a
+1. On a fresh Rocky Linux 10.3 machine, `uv run ansible-playbook site.yml` ends green, and a
    second run reports `changed=0`.
 2. The CIS scan reports no failing rule outside `hardening/exceptions.yml`, and the owner has
    approved every exception in that file.
@@ -407,11 +416,12 @@ The owner, on 2026-11-26:
 
 ## Open Questions
 
-1. **The provider** (ADR 0001) is open. Measured on the test machine (2026-11-26): 1 GB of
-   memory is enough for the setup, the OpenSCAP scan and AIDE.
-2. **The admin** is `phantomias` (the owner, 2026-11-27). Still open: the owner's public SSH
-   key, and whether the password is typed at each run (built) or read from the password
-   manager.
+1. **The provider** is Windcloud, a VPS XS with Rocky Linux 10.3 (the owner, 2026-11-28,
+   ADR 0001). Measured on the test machine (2026-11-26): 1 GB of memory is enough for the
+   setup, the OpenSCAP scan and AIDE.
+2. **The admin** is `phantomias` (the owner, 2026-11-27), with the owner's key
+   `~/.ssh/id_ed25519_windcloud.pub` (the owner, 2026-11-28). Still open: whether the password
+   is typed at each run (built) or read from the password manager.
 3. **Headers and redirects live here,** in the site's entry, copied from the website
    repository's docs. A change to them is then a change in two repositories. Assumed; the
    owner wants to settle the headers later (2026-11-26), before `web` builds them. The titles

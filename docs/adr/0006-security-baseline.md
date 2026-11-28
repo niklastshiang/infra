@@ -50,6 +50,8 @@ The firewall lets only SSH, HTTP and HTTPS through.
   ([ADR 0008](0008-test-machine.md)): `scap-security-guide` 0.1.82 has the profile "CIS
   AlmaLinux OS 10 Benchmark for Level 2 - Server".
 - Rocky Linux 10 stays an equal replacement only if its content has the same profile.
+  Confirmed on 2026-11-28 on a Rocky Linux 10.3 machine: `ssg-rl10-ds.xml` has the same
+  profile ([ADR 0001](0001-hosting-provider.md), "Rocky Linux 10.3, measured").
 
 ## Sources
 
