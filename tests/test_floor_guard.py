@@ -1,6 +1,7 @@
 """Tests for scripts/floor_guard.py: every floor violation is detected, clean diffs are not."""
 
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -205,6 +206,15 @@ def test_a_line_that_looks_like_a_header_inside_a_hunk_is_content():
 
 
 # The command itself, against real git repositories
+
+
+@pytest.fixture(autouse=True)
+def no_git_environment(monkeypatch):
+    # A pre-commit hook runs with GIT_DIR and GIT_INDEX_FILE set. Inherited, they point every git
+    # call of these tests at the repository being committed: in a worktree the test repositories'
+    # commits landed on its branch (seen on 2026-11-28).
+    for name in [name for name in os.environ if name.startswith("GIT_")]:
+        monkeypatch.delenv(name)
 
 
 def run_git(repo: Path, *args: str) -> None:
