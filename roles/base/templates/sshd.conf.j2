@@ -30,6 +30,9 @@ LoginGraceTime 60
 ClientAliveInterval 15
 ClientAliveCountMax 1
 LogLevel VERBOSE
+# The ClientAlive messages above go through the encrypted channel; TCP's own keepalives can be
+# spoofed (Lynis SSH-7408). CIS does not measure this one.
+TCPKeepAlive no
 
 # Algorithms: only what ssh-audit {{ base_ssh_audit_version }} passes without a warning. The key
 # exchanges are the post-quantum ones, so a client needs OpenSSH 9.0 or newer.

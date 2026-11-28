@@ -13,6 +13,27 @@ hardening_grub_cmdline: audit=1 audit_backlog_limit=8192
 # hardening/exceptions.yml and nowhere else; an entry is never added without the owner.
 hardening_exceptions: []
 
+# Lynis' easy wins (hardening-6), each a value Lynis' scan profile expects and CIS does not
+# set otherwise (checked against the server's CIS results on 2026-11-28).
+hardening_sysctl:
+  kernel.kptr_restrict: 2
+  fs.protected_fifos: 2
+  fs.protected_regular: 2
+  kernel.sysrq: 0
+  kernel.unprivileged_bpf_disabled: 1
+  net.core.bpf_jit_harden: 2
+  dev.tty.ldisc_autoload: 0
+hardening_sha_crypt_rounds: 656000
+# fwupd stays: it provides dbxtool, which shim (Secure Boot) requires, and dnf protects shim
+# (seen on 2026-11-28). It only starts on demand.
+hardening_unneeded_packages:
+  - cockpit-ws
+  - cockpit-system
+  - cockpit-bridge
+  - nfs-utils
+  - gssproxy
+  - udisks2
+
 # Where the tailoring file and the last scan's results live on the server.
 hardening_dir: /etc/infra
 hardening_results: /var/lib/infra/cis

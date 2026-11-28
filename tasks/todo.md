@@ -212,7 +212,7 @@ files, M three to five.
     `.github/workflows/check.yml`
   - Size: S · Depends on: –
 
-- [ ] **hardening-6: Lynis' easy wins**
+- [x] **hardening-6: Lynis' easy wins** (2026-11-28)
   - Acceptance: the Lynis suggestions the security review named are applied or answered: the
     kernel settings of KRNL-6000 (`kernel.kptr_restrict`, `fs.protected_fifos`,
     `fs.protected_regular`, `kernel.sysrq`, `kernel.unprivileged_bpf_disabled`,
@@ -224,6 +224,12 @@ files, M three to five.
   - Verify: machine test and a run against the server, Lynis' index.
   - Files: `roles/hardening/`, `CONSTRAINTS.md`
   - Size: M · Depends on: hardening-5
+  - Done (2026-11-28): the seven sysctls, the rounds in `/etc/login.defs`, `TCPKeepAlive no`,
+    a systemd sandbox for Caddy, and cockpit, nfs-utils, gssproxy and udisks2 removed. Left as
+    they are: MaxAuthTries and MaxSessions (CIS wants its exact values), fwupd (shim needs its
+    dbxtool), kernel.modules_disabled (it forbids every module until the next boot). Machine
+    test: Lynis 87 instead of 83, CIS still without a failing rule, 72 of 72 checks. The
+    owner's next run against the server has to reach 87 too.
 
 ### Checkpoint: hardening
 - [x] Success criterion 2: no failing rule outside the approved exceptions

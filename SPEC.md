@@ -240,7 +240,8 @@ The last part of the command. Each check ends the run red when it fails.
 - What the check expects is written down in `roles/audit` once more and not read from the
   settings of `roles/web`, so a mistake there cannot pass as its own measure.
 - Lynis comes from the 3.1.7 tag of its project's repository, pinned by checksum. Its
-  hardening index on the finished test machine is 83 (2026-11-27).
+  hardening index on the finished test machine is 87 (2026-11-28, after `hardening-6`; 83
+  before).
 - After ssh-audit the run waits until the server lets the control computer in again: sshd
   keeps an address out for a short while after that many connections.
 

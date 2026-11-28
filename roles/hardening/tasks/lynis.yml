@@ -1,0 +1,32 @@
+---
+# Lynis' easy wins (hardening-6): only what CIS does not measure or measures the same way, so
+# that the remediation never undoes it. MaxAuthTries and MaxSessions stay at CIS's exact values
+# (roles/base says why); kernel.modules_disabled stays off, it would forbid loading a module
+# for the rest of the boot.
+- name: The kernel settings Lynis checks are the strict ones
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/90-infra.conf
+    state: present
+    reload: true
+  loop: "{{ hardening_sysctl | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}={{ item.value }}"
+
+# yescrypt is the method; a password hashed with sha512crypt gets as many rounds as Ansible's
+# password_hash gives (Lynis AUTH-9230).
+- name: Password hashes with sha512crypt get enough rounds
+  ansible.builtin.lineinfile:
+    path: /etc/login.defs
+    regexp: "^#?\\s*{{ item }}\\b"
+    line: "{{ item }} {{ hardening_sha_crypt_rounds }}"
+  loop:
+    - SHA_CRYPT_MIN_ROUNDS
+    - SHA_CRYPT_MAX_ROUNDS
+
+# The provider's image brings them; a web server needs none of them (seen on 2026-11-28).
+- name: The services a web server does not need are not installed
+  ansible.builtin.dnf:
+    name: "{{ hardening_unneeded_packages }}"
+    state: absent

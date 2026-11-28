@@ -11,7 +11,7 @@ audit_lynis_dir: "/opt/lynis-{{ audit_lynis_version }}"
 audit_lynis_out: /var/lib/infra/lynis
 
 # Lynis' hardening index of a finished server, recorded in CONSTRAINTS.md. It must not fall.
-audit_lynis_min_index: 83
+audit_lynis_min_index: 87
 
 # Where the reports go on the control computer. They describe the server in detail and are
 # not committed (.gitignore).

@@ -50,6 +50,7 @@ sshd_setting() { # the value sshd really uses, whatever file it came from
 }
 must "SSH takes no passwords" sshd_setting "passwordauthentication no"
 must "SSH takes keys only" sshd_setting "authenticationmethods publickey"
+must "SSH sends no TCP keepalives, its own ClientAlive messages do the work" sshd_setting "tcpkeepalive no"
 must "SSH lets the admin in" sshd_setting "allowusers $admin"
 must "SSH lets each site's upload account in" sshd_setting "allowusers deploy-site-test"
 must "SSH lets nobody else in" says "3" "sshd -T 2>/dev/null | grep -ci '^allowusers '"
@@ -128,6 +129,17 @@ must "root has a password" as_root "passwd --status root | cut -d' ' -f2 | grep 
 must "root's password is hashed strongly, not as the provider set it" as_root "getent shadow root | cut -d: -f2 | grep -Eq '^.(y|gy|2[aby]|[56].rounds=)'"
 must "the machine has a USB controller, as the server has" as_root "test -e /sys/bus/usb/devices/usb1"
 must "no USB controller lets a device in" says "0" "cat /sys/bus/usb/devices/usb*/authorized_default /sys/bus/usb/devices/usb*/authorized | grep -c 1"
+
+# hardening: Lynis' easy wins (hardening-6), where CIS and its remediation agree
+for setting in kernel.kptr_restrict=2 fs.protected_fifos=2 fs.protected_regular=2 kernel.sysrq=0 \
+  kernel.unprivileged_bpf_disabled=1 net.core.bpf_jit_harden=2 dev.tty.ldisc_autoload=0; do
+  must "the kernel setting ${setting%%=*} is ${setting#*=}" says "${setting#*=}" "sysctl -n ${setting%%=*}"
+done
+must "password hashes with sha512crypt get at least 656000 rounds" as_root "grep -qx 'SHA_CRYPT_MIN_ROUNDS 656000' /etc/login.defs"
+for package in cockpit-ws cockpit-system cockpit-bridge gssproxy nfs-utils udisks2; do
+  must_not "the package $package is not installed" as_root "rpm -q $package"
+done
+must "Caddy runs in a sandbox (systemd's exposure below 5.0)" as_root "systemd-analyze security caddy.service 2>/dev/null | grep -Eq 'Overall exposure level for caddy.service: [0-4]\\.'"
 must "the boot menu has a password" as_root "grep -q '^GRUB2_PASSWORD=grub\.pbkdf2\.sha512\.' /boot/grub2/user.cfg"
 must "only root reads the boot menu's password" says "600 root" "stat -c '%a %U' /boot/grub2/user.cfg"
 

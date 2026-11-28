@@ -111,6 +111,9 @@
 - name: Root and the boot menu have a password
   ansible.builtin.import_tasks: passwords.yml
 
+- name: Lynis' easy wins are in place
+  ansible.builtin.import_tasks: lynis.yml
+
 - name: The folders for the tailoring file and the scan's results exist
   ansible.builtin.file:
     path: "{{ item }}"
