@@ -1,0 +1,11 @@
+# Written by the infra repository (roles/watch).
+[Unit]
+Description=Run the infra watcher once an hour
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

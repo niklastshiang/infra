@@ -1,0 +1,6 @@
+# Written by the infra repository (roles/watch). AIDE around the nightly update (the owner,
+# 2026-11-28): check before it, so every change since the night before is reported; renew the
+# database after it succeeded, so the update's own changes are not.
+[Service]
+ExecStartPre={{ watch_libexec }}/aide-check
+ExecStartPost={{ watch_libexec }}/aide-update

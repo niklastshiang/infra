@@ -1,0 +1,12 @@
+# Written by the infra repository (roles/watch).
+[Unit]
+Description=Tell the owner what is wrong on this server (infra, SPEC.md "watch")
+After=network-online.target
+Wants=network-online.target
+# Without the bot's token the watcher stays off (roles/watch).
+ConditionPathExists={{ watch_env_file }}
+
+[Service]
+Type=oneshot
+EnvironmentFile={{ watch_env_file }}
+ExecStart=/bin/sh -c '{{ watch_libexec }}/problems | /usr/bin/python3 {{ watch_libexec }}/notify.py --name {{ inventory_hostname }} --state {{ watch_dir }}/state.json --api {{ watch_telegram_api }}'

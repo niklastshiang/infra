@@ -53,4 +53,5 @@
     - role: web
     - role: deploy
     - role: hardening
+    - role: watch
     - role: audit

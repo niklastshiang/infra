@@ -269,13 +269,19 @@ files, M three to five.
   - Files: `scripts/notify.py`, `tests/test_notify.py`
   - Size: M · Depends on: –
 
-- [ ] **watch-2: The watcher on the server**
+- [x] **watch-2: The watcher on the server** (2026-11-28)
   - Acceptance: An hourly timer reports failed units, a failed update run, a reboot pending for
     more than a day, a report of changed system files and a disk more than 80 % full, through
     `watch-1`. The token lies in a file only root can read.
   - Verify: machine test: a unit stopped on purpose produces one message, its restart another.
   - Files: `roles/watch/`, `scripts/vm.sh`
   - Size: M · Depends on: watch-1, hardening-3
+  - Done (2026-11-28): `roles/watch`, an hourly timer, `scripts/notify.py` on the server, the
+    token in `/etc/infra/telegram.env` (root only), from `~/.config/infra/secrets.yml` on the
+    owner's computer; without it the watcher stays off and the run says so. AIDE checks before
+    the nightly update and renews after it (the owner, 2026-11-28). Machine test against a
+    stand-in for Telegram: a failed unit told once, its end once, AIDE told and solved;
+    87 of 87 checks.
 
 - [ ] **watch-3: The watcher from outside**
   - Acceptance: `watch.yml` runs `site_check.py` for every site once an hour and reports a site

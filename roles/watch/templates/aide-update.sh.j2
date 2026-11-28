@@ -1,0 +1,6 @@
+#!/bin/bash
+# Written by the infra repository (roles/watch). Runs after a successful nightly update: the
+# files as they are now become AIDE's new database, the update's changes included.
+set -eu
+aide --update > /dev/null 2>&1 || [ $? -lt 14 ]
+mv -f /var/lib/aide/aide.db.new.gz /var/lib/aide/aide.db.gz

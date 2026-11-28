@@ -143,6 +143,34 @@ must "Caddy runs in a sandbox (systemd's exposure below 5.0)" as_root "systemd-a
 must "the boot menu has a password" as_root "grep -q '^GRUB2_PASSWORD=grub\.pbkdf2\.sha512\.' /boot/grub2/user.cfg"
 must "only root reads the boot menu's password" says "600 root" "stat -c '%a %U' /boot/grub2/user.cfg"
 
+# watch: the watcher on the server, against a stand-in for Telegram (tests/vm/fake_telegram.py)
+must "the watcher runs once an hour" as_root "systemctl is-enabled -q infra-watch.timer && systemctl is-active -q infra-watch.timer"
+must "only root reads the bot's token" says "600 root" "stat -c '%a %U' /etc/infra/telegram.env"
+must "AIDE checks before the nightly update and renews after it" as_root "systemctl cat dnf-automatic.service | grep -q '^ExecStartPre=/usr/local/libexec/infra/aide-check' && systemctl cat dnf-automatic.service | grep -q '^ExecStartPost=/usr/local/libexec/infra/aide-update'"
+as_admin "cat > /tmp/fake_telegram.py" < tests/vm/fake_telegram.py
+as_root "rm -f /root/telegram.log; systemd-run --quiet --unit=fake-telegram python3 /tmp/fake_telegram.py /root/telegram.log"
+sleep 1
+watch_now() { as_root "systemctl start infra-watch.service"; }
+told() { says "$1" "grep -c '$2' /root/telegram.log"; } # told <how often> <pattern>
+as_root "systemd-run --quiet --unit=infra-test-failure /bin/false"
+sleep 1
+must "the watcher runs without an error" watch_now
+must "a failed unit is told once" told 1 "^$name: failed: infra-test-failure.service"
+must "the next hour tells nothing new" watch_now
+must "the failed unit is still told only once" told 1 "^$name: failed: infra-test-failure.service"
+as_root "systemctl reset-failed infra-test-failure.service"
+must "the watcher runs after the unit is reset" watch_now
+must "its end is told once" told 1 "^$name, solved: failed: infra-test-failure.service"
+# AIDE: the machine changed after the database was made (the run wrote sites and settings), so
+# the check before the update finds something; after the renewal it finds nothing.
+must "the nightly AIDE check runs" as_root "/usr/local/libexec/infra/aide-check"
+must "the watcher runs after the AIDE check" watch_now
+must "changed system files are told" told 1 "^$name: AIDE: system files changed"
+must "the database is renewed after the update" as_root "/usr/local/libexec/infra/aide-update && /usr/local/libexec/infra/aide-check"
+must "the watcher runs after the renewal" watch_now
+must "the renewal is told as solved" told 1 "^$name, solved: AIDE: system files changed"
+as_root "systemctl stop fake-telegram"
+
 # base: SSH, measured from outside. Last of all checks: ssh-audit opens many connections, and
 # sshd then keeps this address out for a short while (PerSourcePenalties).
 ssh_audit="$(uv run --locked ssh-audit --no-colors -p "$(port)" 127.0.0.1 2>&1 || true)"

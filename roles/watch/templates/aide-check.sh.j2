@@ -1,0 +1,18 @@
+#!/bin/bash
+# Written by the infra repository (roles/watch). Runs before the nightly update: compares the
+# system files with AIDE's database of the night before, so every change since then is
+# reported, and none of the update's own (the owner, 2026-11-28). Never stops the update.
+set -u
+state={{ watch_dir }}
+aide --check > "$state/aide.txt" 2>&1
+code=$?
+# AIDE's exit code: 0 nothing changed, 1 to 7 files added, removed or changed, 14 and more an error.
+if [ "$code" -eq 0 ]; then
+  : > "$state/aide-problem"
+elif [ "$code" -lt 14 ]; then
+  echo "AIDE: system files changed since the night before (report: $state/aide.txt)" > "$state/aide-problem"
+else
+  echo "AIDE: the check could not run (exit $code, report: $state/aide.txt)" > "$state/aide-problem"
+fi
+chmod 600 "$state/aide.txt"
+exit 0

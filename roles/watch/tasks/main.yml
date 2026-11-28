@@ -1,0 +1,113 @@
+---
+# The token is read on the computer that runs the command, never stored in this repository.
+- name: Find out whether the Telegram secrets are on this computer
+  ansible.builtin.stat:
+    path: "{{ watch_secrets_file }}"
+  register: watch_secrets
+  delegate_to: localhost
+  become: false
+  run_once: true
+
+- name: Only the owner can read the Telegram secrets
+  ansible.builtin.assert:
+    that: watch_secrets.stat.mode in ['0600', '0400']
+    fail_msg: "{{ watch_secrets_file }} must be readable by its owner only: chmod 600 it."
+    quiet: true
+  when: watch_secrets.stat.exists
+
+- name: The Telegram secrets are read
+  ansible.builtin.include_vars:
+    file: "{{ watch_secrets_file }}"
+  no_log: true
+  when: watch_secrets.stat.exists
+
+- name: The tools the watcher uses are installed
+  ansible.builtin.dnf:
+    name:
+      - aide
+      - dnf-plugins-core
+      - python3
+    state: present
+
+- name: The folders of the watcher exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - "{{ watch_libexec }}"
+    - "{{ watch_dir }}"
+
+- name: The folder for the nightly update's own service settings exists
+  ansible.builtin.file:
+    path: /etc/systemd/system/dnf-automatic.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The watcher's programs are in place
+  ansible.builtin.template:
+    src: "{{ item }}.sh.j2"
+    dest: "{{ watch_libexec }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - problems
+    - aide-check
+    - aide-update
+
+# The same script that tests/test_notify.py checks, standard library only.
+- name: The script that sends the messages is in place
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/scripts/notify.py"
+    dest: "{{ watch_libexec }}/notify.py"
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Only root can read the bot's token on the server
+  ansible.builtin.copy:
+    content: |
+      TELEGRAM_TOKEN={{ telegram_token }}
+      TELEGRAM_CHAT={{ telegram_chat }}
+    dest: "{{ watch_env_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: telegram_token is defined and telegram_chat is defined
+
+- name: The watcher and AIDE around the nightly update are set up
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { src: infra-watch.service.j2, dest: /etc/systemd/system/infra-watch.service }
+    - { src: infra-watch.timer.j2, dest: /etc/systemd/system/infra-watch.timer }
+    - { src: dnf-automatic-aide.conf.j2, dest: /etc/systemd/system/dnf-automatic.service.d/infra-aide.conf }
+  loop_control:
+    label: "{{ item.dest }}"
+  notify: Reload systemd
+
+- name: The new units are known before the timer starts
+  ansible.builtin.meta: flush_handlers
+
+- name: The watcher runs once an hour
+  ansible.builtin.systemd_service:
+    name: infra-watch.timer
+    enabled: true
+    state: started
+
+- name: Say that the watcher is off without the Telegram secrets
+  ansible.builtin.debug:
+    msg: >-
+      The watcher is installed but stays off: there is no {{ watch_secrets_file }} with
+      telegram_token and telegram_chat on this computer (runbook, "Telegram").
+  when: telegram_token is not defined or telegram_chat is not defined

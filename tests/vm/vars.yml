@@ -5,6 +5,13 @@ base_admin_user: admin
 base_admin_password: only-for-the-test-machine
 base_admin_keys: ["{{ vm_key }}"]
 
+# The watcher talks to a stand-in for Telegram on the machine itself (tests/vm/fake_telegram.py,
+# started by tests/vm/verify.sh); the owner's own secrets file is never read in the test.
+watch_secrets_file: /nonexistent
+telegram_token: only-for-the-test-machine
+telegram_chat: "1"
+watch_telegram_api: http://127.0.0.1:8099
+
 # Certificates from Caddy's own CA, so the test never asks Let's Encrypt.
 web_tls_internal: true
 

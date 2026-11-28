@@ -1,0 +1,19 @@
+---
+# The watcher on the server (SPEC.md, "watch"): once an hour it lists what is wrong and tells
+# the owner on Telegram, once per new problem and once when it is over (scripts/notify.py).
+
+# The bot's token and the chat come from ~/.config/infra/secrets.yml on the computer that runs
+# the command (telegram_token, telegram_chat; mode 600). Without them the watcher stays off and
+# the run says so. Never written into this repository.
+watch_secrets_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/infra/secrets.yml"
+watch_telegram_api: https://api.telegram.org
+
+# Where the watcher keeps its programs and its state on the server.
+watch_libexec: /usr/local/libexec/infra
+watch_dir: /var/lib/infra/watch
+watch_env_file: /etc/infra/telegram.env
+
+# A disk counts as full above this share; a pending reboot counts after this many hours (the
+# nightly update reboots by itself when it can, SPEC.md "base").
+watch_disk_max_percent: 80
+watch_reboot_grace_hours: 24

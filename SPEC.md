@@ -263,6 +263,14 @@ Two watchers, because a server cannot report its own outage.
   run, a reboot that is pending for more than a day, a report of changed system files (AIDE),
   and a disk more than 80 % full.
 
+- **AIDE around the nightly update** (the owner, 2026-11-28): before the update, `aide --check`
+  compares the system files with the database of the night before, and the watcher reports
+  every change since then; after a successful update the database is written anew, so the
+  update's own changes are not reported. The gap is the few minutes of the update itself.
+- **Without the bot's token** (no `~/.config/infra/secrets.yml` on the computer that runs the
+  command) the watcher is installed but stays off, and the run says so. A secrets file that
+  others can read stops the run.
+
 Both send one message per new problem and one when it is over, to the owner's Telegram through
 a bot (decided by the owner on 2026-11-26). The bot's token and the chat id are secrets (see below). GitHub's own mail about a
 failed scheduled workflow is the fallback when Telegram itself fails.

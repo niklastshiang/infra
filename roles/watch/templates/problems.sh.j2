@@ -1,0 +1,28 @@
+#!/bin/bash
+# Written by the infra repository (roles/watch). Prints what is wrong on this server, one
+# problem per line, the same words for the same problem every hour (scripts/notify.py only
+# reports a line that is new or gone). Prints nothing when all is well.
+set -u
+state={{ watch_dir }}
+
+# A unit that failed: a service, the nightly update (dnf-automatic) or a timer's job.
+systemctl --failed --no-legend --plain --type=service,timer,mount,socket | awk '{print "failed: " $1}'
+
+# A disk more than {{ watch_disk_max_percent }} % full.
+df --local --output=pcent,target -x tmpfs -x devtmpfs | tail -n +2 | while read -r percent target; do
+  percent=${percent%\%}
+  if [ "$percent" -gt {{ watch_disk_max_percent }} ]; then echo "disk: $target is more than {{ watch_disk_max_percent }} % full"; fi
+done
+
+# A reboot that the nightly update could not do, pending for more than a day.
+if dnf needs-restarting --reboothint > /dev/null 2>&1; then
+  rm -f "$state/reboot-since"
+else
+  [ -f "$state/reboot-since" ] || date +%s > "$state/reboot-since"
+  if [ $(( $(date +%s) - $(cat "$state/reboot-since") )) -gt $(( {{ watch_reboot_grace_hours }} * 3600 )) ]; then
+    echo "reboot: pending for more than {{ watch_reboot_grace_hours }} hours"
+  fi
+fi
+
+# What the nightly AIDE check before the update found (aide-check).
+if [ -s "$state/aide-problem" ]; then cat "$state/aide-problem"; fi
