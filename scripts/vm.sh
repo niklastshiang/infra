@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The test machine (ADR 0008, ADR 0009): a fresh Rocky Linux 10.3 machine to run the command
-# against, or AlmaLinux 10.3 with VM_DISTRO=almalinux.
+# against.
 #
 #   scripts/vm.sh up      start a fresh machine and wait until SSH answers
 #   scripts/vm.sh ssh     log in, or run a command on it: scripts/vm.sh ssh getenforce
@@ -14,36 +14,19 @@
 #
 # Needs podman and /dev/kvm. The image is downloaded once into .vm/cache/ and checked against
 # its checksum before every start. VM_NAME (default "infra-vm") names the machine, so a second
-# one can stand next to the first; VM_MEMORY is its memory in MB (default 2048); VM_DISTRO is
-# rocky (default, the distribution of the server) or almalinux (its equal replacement).
+# one can stand next to the first; VM_MEMORY is its memory in MB (default 2048).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-# The images and their checksums from each project's own CHECKSUM file: Rocky Linux's read on
-# 2026-11-28 (ADR 0009), AlmaLinux's on 2026-11-26 (ADR 0008). An update is its own commit.
-distro="${VM_DISTRO:-rocky}"
-case "$distro" in
-  rocky)
-    image_label="Rocky Linux 10.3"
-    image_url="https://dl.rockylinux.org/pub/rocky/10/images/x86_64/Rocky-10-GenericCloud-Base-10.3-20261112.0.x86_64.qcow2"
-    image_sha256="68eae06d402c8b19e7dca06e85bdc43a3476089afa3ee20d93d0d43cf9871e9e"
-    ;;
-  almalinux)
-    image_label="AlmaLinux 10.3"
-    image_url="https://repo.almalinux.org/almalinux/10/cloud/x86_64/images/AlmaLinux-10-GenericCloud-10.3-20261116.0.x86_64.qcow2"
-    image_sha256="845d3a4e41fde973bdbf9763b62a88538c1a1fadc2332a89f6ea01e2c17c78ee"
-    ;;
-  *)
-    echo "vm.sh: VM_DISTRO is rocky or almalinux, not '$distro'" >&2
-    exit 1
-    ;;
-esac
+# Rocky Linux's .CHECKSUM file, read on 2026-11-28 (ADR 0009). An update is its own commit.
+image_url="https://dl.rockylinux.org/pub/rocky/10/images/x86_64/Rocky-10-GenericCloud-Base-10.3-20261112.0.x86_64.qcow2"
+image_sha256="68eae06d402c8b19e7dca06e85bdc43a3476089afa3ee20d93d0d43cf9871e9e"
 
 name="${VM_NAME:-infra-vm}"
 memory="${VM_MEMORY:-2048}"
 cache=".vm/cache"
 run=".vm/$name"
-image="$cache/$distro.qcow2"
+image="$cache/rocky.qcow2"
 ssh_options=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes
   -o ConnectTimeout=3 -o LogLevel=ERROR)
 
@@ -55,7 +38,7 @@ fail() {
 fetch_image() {
   mkdir -p "$cache"
   if [[ ! -f "$image" ]]; then
-    echo "vm.sh: downloading the $image_label cloud image (about 550 MB)" >&2
+    echo "vm.sh: downloading the Rocky Linux 10.3 cloud image (about 550 MB)" >&2
     curl --fail --silent --show-error --location --output "$image.part" "$image_url"
     mv "$image.part" "$image"
   fi
@@ -87,7 +70,7 @@ up() {
     "$(cat "$run/key.pub")" "$(openssl passwd -6 "$(openssl rand -hex 16)")" > "$run/user-data"
   printf 'instance-id: %s\nlocal-hostname: %s\n' "$name" "$name" > "$run/meta-data"
   podman run --detach --name "$name" --device /dev/kvm --security-opt label=disable \
-    --env VM_MEMORY="$memory" --env VM_IMAGE="/cache/$distro.qcow2" \
+    --env VM_MEMORY="$memory" --env VM_IMAGE=/cache/rocky.qcow2 \
     --publish 127.0.0.1::2222 --publish 127.0.0.1::8080 --publish 127.0.0.1::8443 \
     --volume "$PWD/$cache:/cache:ro" --volume "$PWD/$run:/run/vm" \
     --volume "$PWD/tests/vm/start.sh:/start.sh:ro" infra-vm-qemu /start.sh > /dev/null

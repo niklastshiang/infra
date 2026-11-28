@@ -107,7 +107,7 @@ def test_secret_is_flagged_but_redacted(value):
     assert value not in str(findings)
 
 
-@pytest.mark.parametrize("path", ["images/alma.qcow2", "files/caddy.rpm", "keys/deploy.pem"])
+@pytest.mark.parametrize("path", ["images/rocky.qcow2", "files/caddy.rpm", "keys/deploy.pem"])
 def test_binary_file_added_is_flagged(path):
     assert "binary-in-git" in rules(diff_for(path, ["x"], new=True))
 

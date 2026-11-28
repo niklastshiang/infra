@@ -1,6 +1,7 @@
 # ADR 0003: Versions
 
-- Status: accepted
+- Status: accepted; the operating system's version is in [ADR 0010](0010-rocky-only.md)
+  (2026-11-28)
 - Date: 2026-11-26
 - Decided by: owner
 

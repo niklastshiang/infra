@@ -200,6 +200,31 @@ files, M three to five.
   - Then: add `hardening` to `site.yml`, raise the CI time limit (a full machine test takes
     about ten minutes with it), and put the hardening checks into `tests/vm/verify.sh`.
 
+- [ ] **hardening-5: The security review's fixes** (security review of 2026-11-28)
+  - Acceptance: an alias domain gets its own site's headers (the template counted the aliases,
+    not the sites); a deploy account cannot upload a symlink that Caddy follows (`rrsync
+    -munge`); dotfiles such as `.env` and `.git` answer 404, `/.well-known/` still works; dnf
+    checks Caddy's packages against the pinned key as a local file, not against a URL; CI
+    checks gitleaks against a pinned checksum.
+  - Verify: machine test: a second site with an alias, an uploaded symlink and an uploaded
+    `.env` each answer as expected.
+  - Files: `roles/web/`, `roles/deploy/`, `tests/vm/`, `scripts/site_check.py`,
+    `.github/workflows/check.yml`
+  - Size: S · Depends on: –
+
+- [ ] **hardening-6: Lynis' easy wins**
+  - Acceptance: the Lynis suggestions the security review named are applied or answered: the
+    kernel settings of KRNL-6000 (`kernel.kptr_restrict`, `fs.protected_fifos`,
+    `fs.protected_regular`, `kernel.sysrq`, `kernel.unprivileged_bpf_disabled`,
+    `net.core.bpf_jit_harden`, `dev.tty.ldisc_autoload`), a systemd sandbox for Caddy
+    (BOOT-5264), the rounds in `/etc/login.defs` (AUTH-9230), the services the server does not
+    need (gssproxy, udisks2, fwupd; the provider's guest agent stays if it needs it). Each only
+    where CIS and the remediation agree. The Lynis floor in CONSTRAINTS.md rises to what the
+    machine test then measures.
+  - Verify: machine test and a run against the server, Lynis' index.
+  - Files: `roles/hardening/`, `CONSTRAINTS.md`
+  - Size: M · Depends on: hardening-5
+
 ### Checkpoint: hardening
 - [x] Success criterion 2: no failing rule outside the approved exceptions
 - [x] The provider question has its memory figures
@@ -251,6 +276,8 @@ files, M three to five.
     that does not answer as specified or a certificate with fewer than 14 days left. How it
     remembers the last state between runs is decided here.
   - Verify: machine test for both cases; one real message to the owner's Telegram.
+  - Note: never `pull_request_target`; once the repository is public, a fork's pull request
+    must not reach the secrets (security review, 2026-11-28).
   - Files: `.github/workflows/watch.yml`, `scripts/site_check.py`, `tests/test_site_check.py`
   - Size: M · Depends on: watch-1, web-4 · Needs from the owner: the bot's token and the chat id
 
@@ -266,12 +293,13 @@ files, M three to five.
     `rrsync` it has to be `deploy-tshia-ng@<host>:`, with nothing after the colon.
   - Acceptance: `docs/runbook.md` covers renting a server, the DNS records (A, AAAA, `www`,
     CAA), the secrets file, the first run, a rebuild, adding a site, and the deploy secrets of a
-    site's repository.
+    site's repository. The first run compares the server's SSH host key with the one the
+    provider's console shows before answering "yes" (security review, 2026-11-28).
   - Verify: the owner follows it in golive-2 and golive-3; what was unclear is fixed.
   - Files: `docs/runbook.md`, `README.md`
   - Size: S · Depends on: audit-2, watch-3
 
-- [ ] **golive-2: The first real server**
+- [x] **golive-2: The first real server** (2026-11-28)
   - Note (2026-11-28): the owner rented a Windcloud VPS XS with Rocky Linux 10.3, at
     37.230.128.87 and 2a0c:d480:c1c1:1286::1c; root logs in with the key
     `~/.ssh/id_ed25519_windcloud`. Nothing has been run against it yet. Done the same day:
@@ -289,7 +317,9 @@ files, M three to five.
       The test machine had neither. Now it has both, the role replaces a weak root hash with
       the admin's password (the owner, 2026-11-28) and closes USB. Machine tests on Rocky and
       AlmaLinux green again, Lynis 83, 52 checks.
-    Next: the owner runs the command against the server again.
+    - The owner's second run (2026-11-28): `failed=0`, `changed=3` (the two USB tasks and root's
+      hash), no failing CIS rule, Lynis without a warning at index 83, ssh-audit without a
+      failure or warning. Reports in `reports/windcloud/2026-11-28/` (not in git).
   - Acceptance: ADR 0001 is decided, the owner has rented the server and started the command,
     and the audit is green. Certificates come from Let's Encrypt's staging service until then.
   - Verify: the run's reports.
@@ -315,7 +345,11 @@ files, M three to five.
 - [ ] **golive-5: Release 1**
   - Acceptance: HSTS is `full` if the owner has confirmed every subdomain; the README says how
     the project was made, with the usage of every device; CI is green; the tag `1` exists. If
-    the owner wants the repository public now, its whole history is scanned first.
+    the owner wants the repository public now, its whole history is scanned first, and the owner
+    decides what of the server's addresses, the admin's name, the owner's name in
+    `hardening/exceptions.yml` and the commits' author address may be public (security review,
+    2026-11-28); the README follows Stickler's (the owner, 2026-11-28), with a description and
+    topics for the repository.
   - Verify: `scripts/check.sh full`, `gh run list --branch main --limit 1`.
   - Files: `README.md`, `pyproject.toml`, `uv.lock`, `docs/lessons.md`
   - Size: M · Depends on: golive-4

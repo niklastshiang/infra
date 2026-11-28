@@ -11,7 +11,7 @@
 ## What is this
 
 The configuration of the server that delivers [tshia.ng](https://tshia.ng) and, later, a few more
-static sites. It is written with Ansible for Rocky Linux 10 (or AlmaLinux 10) and Caddy. The promise: rent a server,
+static sites. It is written with Ansible for Rocky Linux 10 and Caddy. The promise: rent a server,
 enter its address, run one command, and the same server stands again, with TLS, the security
 headers, the redirects, hardening and automatic updates.
 

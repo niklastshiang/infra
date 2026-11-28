@@ -14,12 +14,12 @@
   loop_control:
     label: "{{ item.rule | default('an entry without a rule') }}"
 
-- name: The distribution has a CIS content this role knows
+- name: The server runs the distribution whose CIS content this role uses
   ansible.builtin.assert:
-    that: ansible_facts['distribution'] in hardening_datastreams
+    that: ansible_facts['distribution'] == hardening_distribution
     fail_msg: >-
-      This role measures {{ hardening_datastreams | list | join(' and ') }}, not
-      {{ ansible_facts['distribution'] }} (ADR 0002).
+      This role measures {{ hardening_distribution }} Linux, not
+      {{ ansible_facts['distribution'] }} (ADR 0010).
     quiet: true
 
 # audit-rules holds the tools that load audit rules. The profile's remediation needs them and

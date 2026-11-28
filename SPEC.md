@@ -31,23 +31,22 @@ What the owner can do with V1:
 
 ## Tech Stack
 
-Decided in ADR 0002 and 0003, checked on 2026-11-26.
+Decided in ADR 0002, 0003 and 0010, checked on 2026-11-26 and 2026-11-28.
 
 | Component | Version |
 |---|---|
-| Rocky Linux (AlmaLinux 10 as an equal replacement; ADR 0009) | 10.3 |
+| Rocky Linux (ADR 0010) | 10.3 |
 | Caddy, from the COPR `@caddy/caddy` | 2.11.9 |
 | ansible-core | 2.22.0 |
 | Collection `ansible.posix` | 2.2.2 |
 | ansible-lint | 26.11.1 |
 | Python on the control computer, uv | 3.15, 0.13.10 |
-| OpenSCAP with `scap-security-guide` (from the distribution) | 1.4.6, 0.1.82 |
+| OpenSCAP with `scap-security-guide` (from Rocky Linux) | 1.4.6, 0.1.82 |
 | ssh-audit, Lynis | 3.9.0, 3.1.7 |
 
-The test machine (ADR 0008, ADR 0009): QEMU 10.1.0 in an AlmaLinux 10.3 container pinned by
+The test machine (ADR 0008, ADR 0009, ADR 0010): QEMU in a Rocky Linux 10.3 container pinned by
 digest, and the official Rocky Linux 10.3 "GenericCloud-Base" image of 2026-11-12, pinned by its
-checksum. `VM_DISTRO=almalinux` starts the official AlmaLinux 10.3 "GenericCloud" image of
-2026-11-16 instead.
+checksum.
 
 ## Modules
 
@@ -55,7 +54,7 @@ One spec, eight modules. A task is named by its module and a number (`web-3`).
 
 | Module | Responsibility | Depends on |
 |---|---|---|
-| `harness` | A throwaway Rocky Linux 10.3 machine (or AlmaLinux 10.3) to run the command against, on the owner's computer and in CI | – |
+| `harness` | A throwaway Rocky Linux 10.3 machine to run the command against, on the owner's computer and in CI | – |
 | `base` | The admin user, SSH, firewall, time, automatic updates with a reboot at night | harness |
 | `web` | Caddy, the list of sites, TLS, headers, redirects, compression, caching, error pages | base |
 | `deploy` | One restricted upload account per site, and what the site's repository needs to use it | web |
@@ -179,11 +178,10 @@ with 404.
 
 ### hardening
 
-- The measure is the CIS Benchmark for the distribution, Level 2 Server, as the profile of the
-  `scap-security-guide` that it ships: `ssg-rl10-ds.xml` on Rocky Linux, `ssg-almalinux10-ds.xml`
-  (CIS AlmaLinux OS 10 Benchmark v1.0.0) on AlmaLinux. Both have the same profile
-  (`xccdf_org.ssgproject.content_profile_cis`); the role chooses the file by the distribution it
-  finds (confirmed on test machines on 2026-11-26 and 2026-11-28, ADR 0008, ADR 0001).
+- The measure is the CIS Red Hat Enterprise Linux 10 Benchmark, Level 2 Server, as the profile
+  `xccdf_org.ssgproject.content_profile_cis` of the `scap-security-guide` that Rocky Linux ships
+  (`ssg-rl10-ds.xml`; read on the server on 2026-11-28, ADR 0010). On any other distribution the
+  role stops.
 - Where `/etc/default/grub` has no `GRUB_CMDLINE_LINUX` line (Rocky's image), the role adds it
   with the audit options CIS asks for; the remediation cannot add the line, only fix it.
 - Remediation comes from that same content, so the rules that are applied and the rules that
@@ -202,9 +200,9 @@ with 404.
 - The exceptions the owner approved on 2026-11-27, six of 439 rules: the separate partitions
   for `/var`, `/var/tmp`, `/var/log`, `/var/log/audit` and `/home` (the provider's image has
   one), and sending logs to a remote log host (there is none).
-- A seventh exception, approved by the owner on 2026-11-28, for Rocky Linux: the rule that asks
-  for the distribution's package key. Rocky's content names a key that Rocky Linux 10.3 does
-  not ship, so the rule cannot pass there. On AlmaLinux the rule has another name and passes.
+- A seventh exception, approved by the owner on 2026-11-28: the rule that asks for the
+  distribution's package key. Rocky's content names a key that Rocky Linux 10.3 does not ship,
+  so the rule cannot pass.
 - **root and the boot menu** get the admin's password once, the first time the role finds them
   without one (CIS; the owner, 2026-11-27). Both only matter at the provider's console: root
   cannot log in over SSH, and starting the server needs no password, only changing a boot

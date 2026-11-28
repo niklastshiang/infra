@@ -41,7 +41,7 @@ task() {
 }
 
 full() {
-  # The machine test: the command twice against a fresh AlmaLinux machine (ADR 0007, 0008).
+  # The machine test: the command twice against a fresh Rocky Linux machine (ADR 0007 to 0010).
   scripts/vm.sh run
   if [[ -n "${BASE:-}" && "$BASE" != 0000000000000000000000000000000000000000 ]]; then
     "${floor_guard[@]}" --base "$BASE"

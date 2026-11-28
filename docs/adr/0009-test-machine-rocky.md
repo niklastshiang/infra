@@ -1,6 +1,7 @@
 # ADR 0009: The test machine runs Rocky Linux
 
-- Status: accepted
+- Status: accepted; AlmaLinux is no longer tested or supported since
+  [ADR 0010](0010-rocky-only.md) (2026-11-28)
 - Date: 2026-11-28
 - Decided by: owner
 - Changes: [ADR 0008](0008-test-machine.md), the image of the test machine

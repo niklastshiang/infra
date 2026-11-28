@@ -1,7 +1,8 @@
 # ADR 0008: The test machine
 
 - Status: accepted; the machine's image changed to Rocky Linux 10.3 in
-  [ADR 0009](0009-test-machine-rocky.md) (2026-11-28)
+  [ADR 0009](0009-test-machine-rocky.md), the container's in [ADR 0010](0010-rocky-only.md)
+  (2026-11-28)
 - Date: 2026-11-26
 - Decided by: Claude, within the approved spec (task `harness-1`); the owner reviews it at the
   checkpoint of `harness`
