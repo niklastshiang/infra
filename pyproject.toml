@@ -36,10 +36,11 @@ testpaths = ["tests"]
 faulthandler_timeout = 60 # a hanging test prints its stack
 
 # Coverage counts the repository's own Python. scripts/ai_usage.py is an unchanged copy from the
-# kickoff plugin and is left out (CONSTRAINTS.md).
+# kickoff plugin, scripts/badges.py only draws the README's badges; both are left out
+# (CONSTRAINTS.md).
 [tool.coverage.run]
 source = ["scripts"]
-omit = ["scripts/ai_usage.py"]
+omit = ["scripts/ai_usage.py", "scripts/badges.py"]
 
 [tool.coverage.report]
 show_missing = true

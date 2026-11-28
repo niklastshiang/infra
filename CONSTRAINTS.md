@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-11-26 by the project owner (Day 1).
 
-Applies to everything in this repository: the Ansible playbooks, roles and inventory, the Python in `scripts/` and `tests/`, and the workflows. `scripts/ai_usage.py` is an unchanged copy from the kickoff plugin: the floor applies to it, lint, format and coverage do not.
+Applies to everything in this repository: the Ansible playbooks, roles and inventory, the Python in `scripts/` and `tests/`, and the workflows. `scripts/ai_usage.py` is an unchanged copy from the kickoff plugin: the floor applies to it, lint, format and coverage do not. `scripts/badges.py` only draws the README's badges; the owner exempted it from coverage on 2026-11-28 (the floor, lint and format still apply to it).
 
 ## Floor (always enforced, no setup required)
 

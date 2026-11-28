@@ -1,4 +1,38 @@
 {
   "device": "bluefin",
-  "days": {}
+  "days": {
+    "2026-11-28": {
+      "active_minutes": 183,
+      "models": {
+        "claude-fable-5-2": {
+          "responses": 66,
+          "input": 168,
+          "output": 48824,
+          "cache_read": 7020509,
+          "cache_write": 122116
+        },
+        "claude-haiku-5-5": {
+          "responses": 6,
+          "input": 12,
+          "output": 8345,
+          "cache_read": 41310,
+          "cache_write": 34893
+        },
+        "claude-opus-5-5": {
+          "responses": 186,
+          "input": 416,
+          "output": 133096,
+          "cache_read": 33823148,
+          "cache_write": 275380
+        },
+        "claude-sonnet-5-5": {
+          "responses": 21,
+          "input": 42,
+          "output": 24510,
+          "cache_read": 1221973,
+          "cache_write": 156773
+        }
+      }
+    }
+  }
 }
