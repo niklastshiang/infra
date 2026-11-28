@@ -6,9 +6,20 @@
     name: policycoreutils-python-utils
     state: present
 
+# A file on the server, so that dnf checks every later package against this key and never
+# fetches another one from the URL (security review, 2026-11-28). The next task refuses it
+# unless its fingerprint is the pinned one.
+- name: The key that signs Caddy's packages is on the server
+  ansible.builtin.get_url:
+    url: "{{ web_copr_key }}"
+    dest: "{{ web_copr_key_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: The key that signs Caddy's packages is the pinned one
   ansible.builtin.rpm_key:
-    key: "{{ web_copr_key }}"
+    key: "{{ web_copr_key_file }}"
     fingerprint: "{{ web_copr_key_fingerprint }}"
     state: present
 
@@ -18,7 +29,7 @@
     description: Caddy, from the Caddy project's COPR repository
     baseurl: "{{ web_copr_baseurl }}"
     gpgcheck: true
-    gpgkey: "{{ web_copr_key }}"
+    gpgkey: "file://{{ web_copr_key_file }}"
     enabled: true
     state: present
 

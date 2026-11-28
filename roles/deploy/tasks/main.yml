@@ -32,11 +32,13 @@
 
 # restrict: no shell, no forwarding, no terminal. The forced command lets rsync write into the
 # site's folder (-wo: write only) and refuses everything else, whatever the client asks for.
+# -munge stores an uploaded symlink so that it leads nowhere: Caddy would follow it out of the
+# folder, to its TLS keys for one (security review, 2026-11-28).
 - name: Each site's key may write its own folder with rsync, and nothing else
   ansible.posix.authorized_key:
     user: "deploy-{{ item.domain | replace('.', '-') }}"
     key: "{{ item.deploy_key }}"
-    key_options: 'command="/usr/bin/rrsync -wo {{ web_root }}/{{ item.domain }}/",restrict'
+    key_options: 'command="/usr/bin/rrsync -wo -munge {{ web_root }}/{{ item.domain }}/",restrict'
     exclusive: true
     state: present
   loop: "{{ sites }}"

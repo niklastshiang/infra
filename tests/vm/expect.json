@@ -26,6 +26,7 @@
     },
     {
       "domain": "other.test",
+      "aliases": ["www.other.test"],
       "headers": {
         "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
         "Content-Security-Policy": "default-src 'none'; media-src 'self'; style-src 'self'",

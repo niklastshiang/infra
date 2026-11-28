@@ -28,6 +28,7 @@ HEADERS = {
     "Content-Security-Policy": CSP,
     "X-Content-Type-Options": "nosniff",
 }
+FULL_HSTS = "max-age=63072000; includeSubDomains; preload"
 SITE = {
     "domain": NAME,
     "aliases": [ALIAS],
@@ -80,7 +81,11 @@ def handler_for(faults: set[str], plain: bool):
                     if "alias-wrong" in faults
                     else f"https://{NAME}{path}"
                 )
-                return self.answer(301, Location=target)
+                # Another site's headers on the alias (found by the security review, 2026-11-28).
+                extra = {}
+                if "alias-headers" in faults:
+                    extra["Strict-Transport-Security"] = FULL_HSTS
+                return self.answer(301, Location=target, **extra)
             if "empty" in faults and path not in ("/now", "/now/"):
                 return self.answer(404)
             if path == "/":
@@ -189,6 +194,7 @@ def test_a_site_that_does_everything_right_has_no_problem(serve):
         ("missing-wrong-page", "test/this-path-does-not-exist-c4e1: is not the page /404.html"),
         ("http-308", "http://site.test/: status 308 to 'https://site.test/', expected 301"),
         ("alias-wrong", "https://www.site.test/some/path: status 301 to 'https://elsewhere.test/'"),
+        ("alias-headers", "site.test/some/path: header Strict-Transport-Security is 'max-age=63"),
         ("weak-suite", "accepts the weak suite AES128-GCM-SHA256"),
     ],
 )  # fmt: skip
@@ -199,7 +205,8 @@ def test_each_fault_is_named(serve, fault, says):
 
 def test_a_fault_shows_on_error_pages_and_redirects_too(serve):
     found = problems(serve("header-missing"))
-    assert sum("X-Content-Type-Options" in p for p in found) == 5  # page, two 404s, /now, /now/
+    # the page, two 404s, /now, /now/, the alias
+    assert sum("X-Content-Type-Options" in p for p in found) == 6
 
 
 def test_a_certificate_that_ends_soon_is_a_problem(serve):
@@ -329,7 +336,7 @@ def test_a_site_without_files_is_checked_for_everything_but_its_pages(serve):
 
 def test_a_site_without_files_still_shows_a_wrong_header(serve):
     found = problems(serve("empty", "header-missing"), EMPTY)
-    assert sum("X-Content-Type-Options" in p for p in found) == 3  # the 404, /now, /now/
+    assert sum("X-Content-Type-Options" in p for p in found) == 4  # the 404, /now, /now/, the alias
 
 
 def test_a_site_without_files_still_shows_a_wrong_redirect(serve):

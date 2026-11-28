@@ -196,6 +196,7 @@ def check_redirects(report: Report, where: Where, site: dict) -> None:
         location = answer.headers.get("location", "")
         ok = answer.status == 301 and location == f"https://{name}/some/path"
         report.expect(ok, f"https://{alias}/some/path", f"status {answer.status} to {location!r}")
+        check_headers(report, f"https://{alias}/some/path", answer, expected)
 
 
 def check_pages(report: Report, where: Where, site: dict) -> None:

@@ -8,6 +8,7 @@
 web_copr_baseurl: https://download.copr.fedorainfracloud.org/results/@caddy/caddy/epel-10-$basearch/
 web_copr_key: https://download.copr.fedorainfracloud.org/results/@caddy/caddy/pubkey.gpg
 web_copr_key_fingerprint: 4A76 F92F F6D4 0440 F8FC 4F36 C521 91B1 D605 147E
+web_copr_key_file: /etc/pki/rpm-gpg/RPM-GPG-KEY-copr-caddy
 
 # Each site's files live in a folder named like its domain.
 web_root: /srv/www

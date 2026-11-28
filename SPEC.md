@@ -146,6 +146,9 @@ For every site Caddy does the following.
 - **Caching:** `Cache-Control: public, max-age=31536000, immutable` for `immutable`, a few
   days for `short_cache`, no long cache for HTML.
 - **No listing, no version:** no directory listing, no `Server` header.
+- **No dotfiles:** a path with a part that starts with a dot (`.env`, `.git/`) answers 404,
+  whatever was uploaded; `/.well-known/` is served (security review, 2026-11-28).
+- Each alias carries the headers of its own site.
 - **`/.well-known/security.txt`** is served as `text/plain; charset=utf-8`.
 - **Logs:** Caddy writes no access log (decided by the owner on 2026-11-26). Errors go to the
   journal. The server therefore stores no visitor's IP address, and nobody can look up later
@@ -166,8 +169,9 @@ with 404.
 
 - Each site has its own account, `deploy-<domain with dashes>`, an ordinary user without a
   password and with its home in `/home` (there SELinux lets sshd read its key). Its key in
-  `authorized_keys` carries `restrict` and a forced `rrsync -wo /srv/www/<domain>/`: it can
-  write its own web root with rsync and do nothing else.
+  `authorized_keys` carries `restrict` and a forced `rrsync -wo -munge /srv/www/<domain>/`: it
+  can write its own web root with rsync and do nothing else. `-munge` stores an uploaded
+  symlink so that it leads nowhere; Caddy would otherwise follow it out of the web root.
 - The upload's target is the account and the server with an empty path, `deploy-…@host:`.
   `rrsync` (rsync 3.5) refuses an absolute path, also `/`.
 - The private key exists only as a secret of the site's repository. The owner creates the pair

@@ -200,7 +200,7 @@ files, M three to five.
   - Then: add `hardening` to `site.yml`, raise the CI time limit (a full machine test takes
     about ten minutes with it), and put the hardening checks into `tests/vm/verify.sh`.
 
-- [ ] **hardening-5: The security review's fixes** (security review of 2026-11-28)
+- [x] **hardening-5: The security review's fixes** (security review of 2026-11-28; done the same day)
   - Acceptance: an alias domain gets its own site's headers (the template counted the aliases,
     not the sites); a deploy account cannot upload a symlink that Caddy follows (`rrsync
     -munge`); dotfiles such as `.env` and `.git` answer 404, `/.well-known/` still works; dnf

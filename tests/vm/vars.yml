@@ -24,6 +24,8 @@ sites:
     immutable: ["/css/site.min.*.css", "*_hu_*"]
     short_cache: ["/fonts/*"]
   - domain: other.test
+    # The second site has an alias too: each alias must carry its own site's headers.
+    aliases: [www.other.test]
     deploy_key: "{{ vm_key }}"
     hsts: full
     csp: "default-src 'none'; media-src 'self'; style-src 'self'"

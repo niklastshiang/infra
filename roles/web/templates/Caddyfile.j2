@@ -25,10 +25,11 @@ http:// {
 	redir https://{host}{uri} 301
 }
 {% for site in sites %}
+{% set site_index = loop.index %}
 
 # {{ site.domain }}
 
-(site{{ loop.index }}_headers) {
+(site{{ site_index }}_headers) {
 	header {
 		-Server
 		Strict-Transport-Security "{{ web_hsts[site.hsts | default('trial')] }}"
@@ -41,7 +42,7 @@ http:// {
 
 {{ site.domain }} {
 	import tls_profile
-	import site{{ loop.index }}_headers
+	import site{{ site_index }}_headers
 	root * {{ web_root }}/{{ site.domain }}
 	encode zstd gzip
 {% for redirect in site.redirects | default([]) %}
@@ -59,11 +60,19 @@ http:// {
 {% endif %}
 	@security_txt path /.well-known/security.txt
 	header @security_txt Content-Type "text/plain; charset=utf-8"
+	# Dotfiles such as .env or .git are not served, whoever uploaded them; /.well-known/ is.
+	@hidden {
+		path */.*
+		not path /.well-known/*
+	}
+	handle @hidden {
+		error 404
+	}
 	file_server
 	# An error page is only served when its file is there. Without it the answer is the bare
 	# status with the headers; asking for a missing page here would lose the headers.
 	handle_errors 404 {
-		import site{{ loop.index }}_headers
+		import site{{ site_index }}_headers
 {% for page in (site.error_pages | default([])) | sort(attribute='path', reverse=true) %}
 		@page{{ loop.index }} {
 			path {{ page.path }}*
@@ -76,14 +85,14 @@ http:// {
 {% endfor %}
 	}
 	handle_errors {
-		import site{{ loop.index }}_headers
+		import site{{ site_index }}_headers
 	}
 }
 {% for alias in site.aliases | default([]) %}
 
 {{ alias }} {
 	import tls_profile
-	import site{{ loop.index }}_headers
+	import site{{ site_index }}_headers
 	redir https://{{ site.domain }}{uri} 301
 }
 {% endfor %}

@@ -81,7 +81,15 @@ must_not "the upload account gets no shell" VM_USER=deploy-site-test on_machine 
 must_not "the upload account cannot write outside its folder" upload tests/vm/site/404.html deploy-site-test ../other.test/escaped.html
 must "nothing arrived outside its folder" as_root "test ! -e /srv/www/other.test/escaped.html"
 must_not "the upload account cannot read its folder back" upload_back
-must "the key carries restrict and the forced command" as_root "grep -q '^command=\\\"/usr/bin/rrsync -wo /srv/www/site.test/\\\",restrict ' /home/deploy-site-test/.ssh/authorized_keys"
+must "the key carries restrict and the forced command" as_root "grep -q '^command=\\\"/usr/bin/rrsync -wo -munge /srv/www/site.test/\\\",restrict ' /home/deploy-site-test/.ssh/authorized_keys"
+# A symlink from a site's key must not lead Caddy out of the folder, to the TLS keys in
+# /var/lib/caddy for one (security review, 2026-11-28). It is asked for below, under web.
+# The folder is readable, as a site's are: rsync keeps mktemp's 0700, and Caddy would answer 403
+# for the folder before it ever looked at the link (seen on 2026-11-28).
+leak="$(mktemp -d)"
+chmod 755 "$leak"
+ln -s /etc/caddy/Caddyfile "$leak/leak.txt"
+must "the upload account may upload a symlink" upload "$leak/" deploy-site-test "leak/"
 
 # web: Caddy and the sites
 must "Caddy runs and starts with the server" as_root "systemctl is-active -q caddy && systemctl is-enabled -q caddy"
@@ -98,6 +106,13 @@ listing="$(curl --silent --cacert "$run/root.crt" --resolve "site.test:$(port 44
   --output /dev/null --write-out '%{http_code}' "https://site.test:$(port 443)/listing/")"
 [[ "$listing" == 404 ]] || fail "verify: a folder without an index page answers $listing, expected 404"
 echo "ok   a folder without an index page is not listed" >&2
+status_of() { # status_of <path on site.test>
+  curl --silent --cacert "$run/root.crt" --resolve "site.test:$(port 443):127.0.0.1" \
+    --output /dev/null --write-out '%{http_code}' "https://site.test:$(port 443)$1"
+}
+must "an uploaded symlink does not lead out of the site's folder" test "$(status_of /leak/leak.txt)" = 404
+must "an uploaded dotfile is not served" test "$(status_of /.env)" = 404
+must "/.well-known/ is still served" test "$(status_of /.well-known/security.txt)" = 200
 
 # hardening: CIS Level 2 Server
 exceptions="$(grep -c '^  - rule: ' hardening/exceptions.yml || true)"
