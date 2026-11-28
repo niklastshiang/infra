@@ -1,6 +1,10 @@
 ---
 # The profile the scan really uses: the CIS profile with the exceptions switched off.
 hardening_tailored_profile: xccdf_ng.tshia.infra_profile_cis_tailored
+# A password hash Lynis counts as strong (AUTH-9229): yescrypt, bcrypt, or sha256crypt and
+# sha512crypt with their rounds named (password_hash('sha512') names 656000). A locked or
+# empty entry does not match either.
+hardening_strong_hash: '^\$(y|gy|2[aby])\$|^\$[56]\$rounds='
 hardening_scan: >-
   oscap xccdf eval --tailoring-file {{ hardening_dir }}/cis-tailoring.xml
   --profile {{ hardening_tailored_profile }}

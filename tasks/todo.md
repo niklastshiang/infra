@@ -283,7 +283,13 @@ files, M three to five.
     - The owner chose Rocky Linux for the machine test and CI (ADR 0009) and confirmed
       Windcloud (ADR 0001). The admin's key is `~/.ssh/id_ed25519_windcloud.pub`; the server is
       in `inventory/hosts.yml`, with Let's Encrypt's staging service.
-    Next: the owner starts `uv run ansible-playbook site.yml` against the server.
+    - The owner's first run against the server (2026-11-28) ended only at Lynis: index 81, not
+      83. Two points for root's password, which Windcloud's order form hashes as sha512crypt
+      with 5000 rounds (AUTH-9229), three for a USB controller that lets devices in (USB-2000).
+      The test machine had neither. Now it has both, the role replaces a weak root hash with
+      the admin's password (the owner, 2026-11-28) and closes USB. Machine tests on Rocky and
+      AlmaLinux green again, Lynis 83, 52 checks.
+    Next: the owner runs the command against the server again.
   - Acceptance: ADR 0001 is decided, the owner has rented the server and started the command,
     and the audit is green. Certificates come from Let's Encrypt's staging service until then.
   - Verify: the run's reports.

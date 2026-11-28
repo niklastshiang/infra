@@ -209,6 +209,14 @@ with 404.
   without one (CIS; the owner, 2026-11-27). Both only matter at the provider's console: root
   cannot log in over SSH, and starting the server needs no password, only changing a boot
   entry does. Afterwards both are the owner's to change.
+- A root password the provider set with a weak hash (sha512crypt or sha256crypt without more
+  rounds, MD5 and older) counts as none: the role replaces it with the admin's password
+  (the owner, 2026-11-28). Windcloud's order form sets one with 5000 rounds, and Lynis takes
+  points off for it (AUTH-9229). A password changed later with `passwd` is hashed with
+  yescrypt and stays.
+- **USB** lets no device in: every USB controller is set to `authorized_default=0` and
+  `authorized=0`, by a udev rule at every start and at once by the run (Lynis USB-2000). The
+  server has no USB device; the provider's console uses PS/2 (seen on 2026-11-28).
 - `base` and `hardening` must agree: nothing in `hardening` may lock the admin out or close a
   port that `base` opens.
 

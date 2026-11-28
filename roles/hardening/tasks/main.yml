@@ -86,6 +86,28 @@
     line: GRUB_CMDLINE_LINUX="{{ hardening_grub_cmdline }}"
   when: hardening_grub_cmdline_found.rc == 1
 
+# The server has no USB device, and the provider's console uses PS/2 (seen on 2026-11-28).
+# The rule holds from every start on; the next task puts it in force at once (Lynis USB-2000).
+- name: No USB controller lets a device in, from every start on
+  ansible.builtin.copy:
+    content: |
+      # Written by infra (roles/hardening): no USB device is let in (Lynis USB-2000).
+      ACTION=="add", SUBSYSTEM=="usb", KERNEL=="usb[0-9]*", ATTR{authorized_default}="0", ATTR{authorized}="0"
+    dest: /etc/udev/rules.d/90-infra-usb.rules
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: No USB controller lets a device in now either
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      for f in /sys/bus/usb/devices/usb*/authorized_default /sys/bus/usb/devices/usb*/authorized; do
+        if [ -e "$f" ] && [ "$(cat "$f")" != 0 ]; then echo 0 > "$f"; echo "$f"; fi
+      done
+  register: hardening_usb
+  changed_when: hardening_usb.stdout | length > 0
+
 - name: Root and the boot menu have a password
   ansible.builtin.import_tasks: passwords.yml
 

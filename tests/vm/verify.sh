@@ -110,6 +110,9 @@ must "nothing can be executed from /tmp" as_root "findmnt -no OPTIONS /tmp | gre
 must "the audit service runs and starts with the server" as_root "systemctl is-active -q auditd && systemctl is-enabled -q auditd"
 must_not "the second log service is not installed" as_root "rpm -q rsyslog"
 must "root has a password" as_root "passwd --status root | cut -d' ' -f2 | grep -q '^P'"
+must "root's password is hashed strongly, not as the provider set it" as_root "getent shadow root | cut -d: -f2 | grep -Eq '^.(y|gy|2[aby]|[56].rounds=)'"
+must "the machine has a USB controller, as the server has" as_root "test -e /sys/bus/usb/devices/usb1"
+must "no USB controller lets a device in" says "0" "cat /sys/bus/usb/devices/usb*/authorized_default /sys/bus/usb/devices/usb*/authorized | grep -c 1"
 must "the boot menu has a password" as_root "grep -q '^GRUB2_PASSWORD=grub\.pbkdf2\.sha512\.' /boot/grub2/user.cfg"
 must "only root reads the boot menu's password" says "600 root" "stat -c '%a %U' /boot/grub2/user.cfg"
 

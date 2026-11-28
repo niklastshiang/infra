@@ -81,9 +81,10 @@ up() {
   podman build --quiet --tag infra-vm-qemu --file tests/vm/Containerfile tests/vm > /dev/null
   mkdir -p "$run"
   ssh-keygen -q -t ed25519 -N "" -C "$name" -f "$run/key"
-  # The way a provider hands a server over: root, with the owner's key.
-  printf '#cloud-config\ndisable_root: false\nusers:\n  - name: root\n    ssh_authorized_keys:\n      - %s\n' \
-    "$(cat "$run/key.pub")" > "$run/user-data"
+  # The way a provider hands a server over: root, with the owner's key and a password hashed
+  # as Windcloud's order form does it (sha512crypt, 5000 rounds; seen on 2026-11-28).
+  printf '#cloud-config\ndisable_root: false\nusers:\n  - name: root\n    ssh_authorized_keys:\n      - %s\nchpasswd:\n  expire: false\n  users:\n    - name: root\n      type: hash\n      password: '"'"'%s'"'"'\n' \
+    "$(cat "$run/key.pub")" "$(openssl passwd -6 "$(openssl rand -hex 16)")" > "$run/user-data"
   printf 'instance-id: %s\nlocal-hostname: %s\n' "$name" "$name" > "$run/meta-data"
   podman run --detach --name "$name" --device /dev/kvm --security-opt label=disable \
     --env VM_MEMORY="$memory" --env VM_IMAGE="/cache/$distro.qcow2" \
