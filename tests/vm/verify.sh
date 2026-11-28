@@ -171,6 +171,32 @@ must "the watcher runs after the renewal" watch_now
 must "the renewal is told as solved" told 1 "^$name, solved: AIDE: system files changed"
 as_root "systemctl stop fake-telegram"
 
+# watch: the outside watcher (watch.yml) from this computer, against a stand-in for Telegram here
+outside() { # outside [-e …]: one hour of the outside watcher
+  TELEGRAM_TOKEN=only-for-the-test-machine TELEGRAM_CHAT=1 uv run --locked ansible-playbook \
+    -i "$run/inventory.yml" watch.yml -e @tests/vm/vars.yml -e vm_key=unused \
+    -e watch_connect=127.0.0.1 -e "watch_cafile=$PWD/$run/root.crt" -e "watch_out=$PWD/$run/watch" \
+    "$@" > "$run/outside.txt" 2>&1
+}
+heard() { [[ "$(grep -c -- "$2" "$run/outside.log" 2> /dev/null)" == "$1" ]]; } # heard <how often> <pattern>
+# It stops by itself after five minutes, so a check that fails here leaves nothing running.
+timeout 300 python3 tests/vm/fake_telegram.py "$run/outside.log" &
+fake_outside=$!
+sleep 1
+must "the outside watcher finds nothing on a healthy server" outside -e watch_min_cert_days=0
+must "and tells nothing" test ! -s "$run/outside.log"
+as_root "systemctl stop caddy"
+must "the outside watcher runs while the sites are down" outside -e watch_min_cert_days=0
+must "a site that does not answer is told once" heard 1 "^$name, seen from outside: https://site.test: does not answer$"
+as_root "systemctl start caddy"
+sleep 2
+must "the outside watcher runs when the sites are back" outside -e watch_min_cert_days=0
+must "their return is told once" heard 1 "^$name, seen from outside, solved: https://site.test: does not answer$"
+# Caddy's own CA signs for twelve hours, so 14 days are always too few here.
+must "the outside watcher runs with the real limit of 14 days" outside
+must "a certificate with fewer than 14 days left is told" heard 1 "^$name, seen from outside: https://site.test.*fewer than 14 days left"
+kill "$fake_outside" 2> /dev/null || true
+
 # base: SSH, measured from outside. Last of all checks: ssh-audit opens many connections, and
 # sshd then keeps this address out for a short while (PerSourcePenalties).
 ssh_audit="$(uv run --locked ssh-audit --no-colors -p "$(port)" 127.0.0.1 2>&1 || true)"

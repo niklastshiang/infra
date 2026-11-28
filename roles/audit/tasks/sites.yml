@@ -10,32 +10,12 @@
   register: audit_site_files
 
 - name: What every site has to answer is written down
-  ansible.builtin.copy:
-    content: "{{ {'sites': audit_expected} | to_nice_json }}\n"
-    dest: "{{ audit_dir }}/expect.json"
-    mode: "0600"
+  ansible.builtin.include_tasks: expect.yml
   vars:
-    audit_expected: >-
-      {%- set out = [] -%}
-      {%- for found in audit_site_files.results -%}
-      {%- set site = found.item -%}
-      {%- set headers = {'Strict-Transport-Security': audit_hsts[site.hsts | default('trial')],
-                         'Content-Security-Policy': site.csp | default(audit_default_csp)}
-                        | combine(audit_headers) -%}
-      {%- set _ = out.append({
-            'domain': site.domain,
-            'aliases': site.aliases | default([]),
-            'headers': headers,
-            'redirects': site.redirects | default([]),
-            'error_pages': site.error_pages | default([]),
-            'immutable': site.immutable | default([]),
-            'short_cache': site.short_cache | default([]),
-            'empty': not found.stat.exists}) -%}
-      {%- endfor -%}
-      {{ out }}
-  delegate_to: localhost
-  become: false
-  changed_when: false
+    audit_expect_file: "{{ audit_dir }}/expect.json"
+    audit_empty_sites: >-
+      {{ audit_site_files.results | rejectattr('stat.exists') | map(attribute='item.domain')
+         | list }}
 
 # Only the test machine: Caddy's own CA signed its certificates, so the check has to know it.
 - name: The certificate of Caddy's own CA is fetched

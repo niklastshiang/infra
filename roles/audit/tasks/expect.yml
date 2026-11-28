@@ -1,0 +1,31 @@
+---
+# What every site has to answer, from its entry in the inventory and the defaults of this role.
+# Used by the audit (sites.yml) and by the outside watcher (watch.yml), so the two cannot
+# expect different things. audit_expect_file says where it goes; audit_empty_sites names the
+# sites nobody has uploaded yet.
+- name: What every site has to answer is written down
+  ansible.builtin.copy:
+    content: "{{ {'sites': audit_expected} | to_nice_json }}\n"
+    dest: "{{ audit_expect_file }}"
+    mode: "0600"
+  vars:
+    audit_expected: >-
+      {%- set out = [] -%}
+      {%- for site in sites -%}
+      {%- set headers = {'Strict-Transport-Security': audit_hsts[site.hsts | default('trial')],
+                         'Content-Security-Policy': site.csp | default(audit_default_csp)}
+                        | combine(audit_headers) -%}
+      {%- set _ = out.append({
+            'domain': site.domain,
+            'aliases': site.aliases | default([]),
+            'headers': headers,
+            'redirects': site.redirects | default([]),
+            'error_pages': site.error_pages | default([]),
+            'immutable': site.immutable | default([]),
+            'short_cache': site.short_cache | default([]),
+            'empty': site.domain in audit_empty_sites}) -%}
+      {%- endfor -%}
+      {{ out }}
+  delegate_to: localhost
+  become: false
+  changed_when: false

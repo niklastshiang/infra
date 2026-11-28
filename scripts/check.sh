@@ -36,7 +36,7 @@ fast() {
 }
 
 task() {
-  uv run --locked ansible-playbook --syntax-check site.yml
+  uv run --locked ansible-playbook --syntax-check site.yml watch.yml
   uv run --locked pytest -q --cov --cov-fail-under=95
 }
 

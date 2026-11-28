@@ -89,7 +89,7 @@ machine gets the command **twice**:
 1. The first run builds the server from nothing.
 2. The second run must change **nothing**. If it does, the playbook is not idempotent and the test
    fails.
-3. Then 56 checks ([`tests/vm/verify.sh`](tests/vm/verify.sh)) look at the result: the sites, the
+3. Then 95 checks ([`tests/vm/verify.sh`](tests/vm/verify.sh)) look at the result: the sites, the
    headers, the firewall, SSH, SELinux, the updates.
 
 It runs in CI on every push (about 16 minutes) and on the owner's computer with
@@ -121,7 +121,7 @@ infra/
 **2026-11-28. No release yet.** The first real server is set up and its audit is green
 (task `golive-2`). What is next, in order:
 
-- [ ] **The watchers** with Telegram messages: on the server (`watch-2`) and from outside (`watch-3`)
+- [x] **The watchers**: on the server (`watch-2`) and from outside (`watch-3`); they tell on Telegram once the bot's token is set
 - [ ] **tshia.ng online** (`golive-3`), including the A+ header grades
 - [ ] **The rebuild, proven**: a second fresh machine, the same command, the same green audit, nothing taken from the first server (`golive-4`)
 - [ ] **Release 1** (`golive-5`)
@@ -178,7 +178,7 @@ every decision: the ADRs, the exceptions to the CIS benchmark, which provider.
 - **A floor guard checks every diff.** It triggers when checks are silenced, tests are skipped or
   limits are lowered. Such a commit is blocked, see [`CONSTRAINTS.md`](CONSTRAINTS.md).
 - **The machine test.** Nothing counts as working until a fresh machine has run the command twice
-  and passed the 56 checks.
+  and passed the 95 checks.
 
 </details>
 

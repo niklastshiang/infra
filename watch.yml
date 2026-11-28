@@ -1,0 +1,86 @@
+---
+# The outside watcher (SPEC.md, "watch"; ADR 0011): asks every site from this computer, the way
+# a visitor does, and tells the owner on Telegram once per new problem and once when it is
+# over. Runs every hour in .github/workflows/watch.yml; needs no access to the server.
+#
+#   TELEGRAM_TOKEN=… TELEGRAM_CHAT=… uv run ansible-playbook watch.yml
+#
+# Without the two variables nothing is sent, and the run fails when a site has a problem.
+
+- name: Ask every site from outside
+  hosts: webservers
+  gather_facts: false
+  connection: local
+  vars:
+    watch_out: "{{ playbook_dir }}/.watch"
+    watch_state: "{{ watch_out }}/{{ inventory_hostname }}.json"
+    watch_connect: ""
+    watch_cafile: ""
+    watch_min_cert_days: 14
+    watch_telegram_api: https://api.telegram.org
+    watch_token: "{{ lookup('ansible.builtin.env', 'TELEGRAM_TOKEN') }}"
+    watch_chat: "{{ lookup('ansible.builtin.env', 'TELEGRAM_CHAT') }}"
+  tasks:
+    - name: The folder for the answers and the last state exists
+      ansible.builtin.file:
+        path: "{{ watch_out }}"
+        state: directory
+        mode: "0700"
+
+    - name: What every site has to answer is written down
+      ansible.builtin.include_role:
+        name: audit
+        tasks_from: expect.yml
+      vars:
+        audit_expect_file: "{{ watch_out }}/{{ inventory_hostname }}-expect.json"
+        audit_empty_sites: []
+
+    # Ends with 0 when every site answers as expected, with 1 when one does not.
+    - name: Every site is asked
+      ansible.builtin.command:
+        argv: >-
+          {{ [ansible_playbook_python, playbook_dir + '/scripts/site_check.py',
+              watch_out + '/' + inventory_hostname + '-expect.json',
+              '--min-cert-days', watch_min_cert_days | string]
+             + (['--connect', watch_connect, '--http-port', audit_http_port | string,
+                 '--https-port', audit_https_port | string] if watch_connect else [])
+             + (['--cafile', watch_cafile] if watch_cafile else []) }}
+      register: watch_sites
+      changed_when: false
+      failed_when: watch_sites.rc not in [0, 1]
+
+    - name: The owner is told what is new and what is over
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ playbook_dir }}/scripts/notify.py"
+          - --name
+          - "{{ inventory_hostname }}, seen from outside"
+          - --state
+          - "{{ watch_state }}"
+          - --api
+          - "{{ watch_telegram_api }}"
+        stdin: "{{ watch_problems | join('\n') }}"
+      environment:
+        TELEGRAM_TOKEN: "{{ watch_token }}"
+        TELEGRAM_CHAT: "{{ watch_chat }}"
+      vars:
+        # The same words for the same problem every hour: the days a certificate has left and
+        # the reason a site does not answer change, the problem does not.
+        watch_problems: >-
+          {{ watch_sites.stderr_lines | select('match', '^site_check: ')
+             | map('regex_replace', '^site_check: ', '')
+             | map('regex_replace', 'has \d+ day\(s\) left',
+                   'has fewer than ' ~ watch_min_cert_days ~ ' days left')
+             | map('regex_replace', ': does not answer \(.*\)$', ': does not answer')
+             | list }}
+      no_log: true
+      changed_when: false
+      when: watch_token | length > 0 and watch_chat | length > 0
+
+    - name: Without Telegram, a problem fails the run, so GitHub's mail tells the owner
+      ansible.builtin.assert:
+        that: watch_sites.rc == 0
+        fail_msg: "{{ watch_sites.stderr }}"
+        quiet: true
+      when: watch_token | length == 0 or watch_chat | length == 0

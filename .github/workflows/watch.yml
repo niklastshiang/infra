@@ -1,0 +1,50 @@
+# The outside watcher (SPEC.md, "watch"; ADR 0011): every site, once an hour, asked the way a
+# visitor asks. Tells the owner on Telegram once per new problem and once when it is over.
+# Actions are pinned to full commit shas, with the version in a comment.
+name: watch
+
+on:
+  schedule:
+    - cron: "17 * * * *" # once an hour, off the full hour that everyone else uses
+  workflow_dispatch:
+# Never pull_request_target: a fork's pull request must not reach the secrets (ADR 0011).
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10" # the same as required-version in pyproject.toml
+      - name: Tools at the pinned versions (uv.lock, requirements.yml)
+        run: |
+          uv sync --locked
+          uv run --locked ansible-galaxy collection install -r requirements.yml
+      - name: What the last hour told (ADR 0011)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .watch
+          key: watch-state-${{ github.run_id }}
+          restore-keys: watch-state-
+      - name: Every site, asked from outside
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
+        run: uv run --locked ansible-playbook watch.yml
+      - name: What this hour told, for the next one
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .watch
+          key: watch-state-${{ github.run_id }}

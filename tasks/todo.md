@@ -283,13 +283,19 @@ files, M three to five.
     stand-in for Telegram: a failed unit told once, its end once, AIDE told and solved;
     87 of 87 checks.
 
-- [ ] **watch-3: The watcher from outside**
+- [x] **watch-3: The watcher from outside** (2026-11-28; the real message is open)
   - Acceptance: `watch.yml` runs `site_check.py` for every site once an hour and reports a site
     that does not answer as specified or a certificate with fewer than 14 days left. How it
     remembers the last state between runs is decided here.
   - Verify: machine test for both cases; one real message to the owner's Telegram.
   - Note: never `pull_request_target`; once the repository is public, a fork's pull request
     must not reach the secrets (security review, 2026-11-28).
+  - Done (2026-11-28): `watch.yml` and `.github/workflows/watch.yml`, hourly; the expected
+    answers come from the same tasks as the audit's (`roles/audit/tasks/expect.yml`); the last
+    state lives in the Actions cache (ADR 0011). Machine test from this computer against a
+    stand-in for Telegram: a site that does not answer told once, its return once, a
+    certificate with fewer than 14 days told; 95 of 95 checks. Open: the owner's bot token and
+    chat id as repository secrets, and one real message (checkpoint watch).
   - Files: `.github/workflows/watch.yml`, `scripts/site_check.py`, `tests/test_site_check.py`
   - Size: M · Depends on: watch-1, web-4 · Needs from the owner: the bot's token and the chat id
 

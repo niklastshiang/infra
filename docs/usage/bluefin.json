@@ -2,7 +2,7 @@
   "device": "bluefin",
   "days": {
     "2026-11-28": {
-      "active_minutes": 183,
+      "active_minutes": 277,
       "models": {
         "claude-fable-5-2": {
           "responses": 66,
@@ -12,25 +12,25 @@
           "cache_write": 122116
         },
         "claude-haiku-5-5": {
-          "responses": 6,
-          "input": 12,
-          "output": 8345,
-          "cache_read": 41310,
-          "cache_write": 34893
+          "responses": 8,
+          "input": 16,
+          "output": 9197,
+          "cache_read": 45142,
+          "cache_write": 39778
         },
         "claude-opus-5-5": {
-          "responses": 186,
-          "input": 416,
-          "output": 133096,
-          "cache_read": 33823148,
-          "cache_write": 275380
+          "responses": 267,
+          "input": 598,
+          "output": 210920,
+          "cache_read": 63281101,
+          "cache_write": 388001
         },
         "claude-sonnet-5-5": {
-          "responses": 21,
-          "input": 42,
-          "output": 24510,
-          "cache_read": 1221973,
-          "cache_write": 156773
+          "responses": 33,
+          "input": 66,
+          "output": 33120,
+          "cache_read": 1868777,
+          "cache_write": 228200
         }
       }
     }

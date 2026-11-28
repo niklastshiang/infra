@@ -256,8 +256,9 @@ recorded). Goal for both: A+.
 
 Two watchers, because a server cannot report its own outage.
 
-- **From outside:** a scheduled GitHub Actions workflow in this repository runs
-  `scripts/site_check.py` against every site once an hour and fails when a site does not
+- **From outside:** a scheduled GitHub Actions workflow in this repository (`watch.yml`; its
+  last state in the Actions cache, ADR 0011) runs `scripts/site_check.py` against every site
+  once an hour and fails when a site does not
   answer as specified or a certificate has fewer than 14 days left.
 - **On the server:** a timer checks once an hour for failed systemd units, a failed update
   run, a reboot that is pending for more than a day, a report of changed system files (AIDE),
