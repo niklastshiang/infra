@@ -450,6 +450,12 @@ files, M three to five.
   - Verify: the second run's reports.
   - Files: `docs/runbook.md`
   - Size: S · Depends on: golive-3
+  - Prepared (2026-11-29): `scripts/vm.sh` takes `VM_KEY`, so root of the fresh machine gets
+    the owner's key and the real admin can log in after the first run; the machine's inventory
+    sets `web_tls_internal`. The runbook's "A rebuild on the test machine" says how: the real
+    inventory next to the machine's, `--limit golive-4`. Differences from the real server,
+    written there: Caddy's own CA, no host key comparison, empty sites. Open: the owner's two
+    runs and their reports.
 
 - [ ] **golive-5: Release 1**
   - Acceptance: HSTS is `full` if the owner has confirmed every subdomain; the README says how

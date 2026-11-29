@@ -14,7 +14,10 @@
 #
 # Needs podman and /dev/kvm. The image is downloaded once into .vm/cache/ and checked against
 # its checksum before every start. VM_NAME (default "infra-vm") names the machine, so a second
-# one can stand next to the first; VM_MEMORY is its memory in MB (default 2048).
+# one can stand next to the first; VM_MEMORY is its memory in MB (default 2048). VM_KEY names a
+# private key whose public half root gets instead of a key made for the machine, so that the
+# real inventory's admin can log in after the first run (golive-4, docs/runbook.md, "A rebuild
+# on the test machine"); the key itself is never copied or removed.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -27,6 +30,7 @@ memory="${VM_MEMORY:-2048}"
 cache=".vm/cache"
 run=".vm/$name"
 image="$cache/rocky.qcow2"
+key="${VM_KEY:-$run/key}"
 ssh_options=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes
   -o ConnectTimeout=3 -o LogLevel=ERROR)
 
@@ -54,7 +58,7 @@ port() { # the port on this computer that leads to a port of the machine (22, 80
 }
 
 on_machine() {
-  ssh -i "$run/key" -p "$(port)" "${ssh_options[@]}" "${VM_USER:-root}@127.0.0.1" "$@"
+  ssh -i "$key" -p "$(port)" "${ssh_options[@]}" "${VM_USER:-root}@127.0.0.1" "$@"
 }
 
 up() {
@@ -63,11 +67,14 @@ up() {
   fetch_image
   podman build --quiet --tag infra-vm-qemu --file tests/vm/Containerfile tests/vm > /dev/null
   mkdir -p "$run"
-  ssh-keygen -q -t ed25519 -N "" -C "$name" -f "$run/key"
+  if [[ -z "${VM_KEY:-}" ]]; then
+    ssh-keygen -q -t ed25519 -N "" -C "$name" -f "$key"
+  fi
+  [[ -f "$key" && -f "$key.pub" ]] || fail "no key pair at $key and $key.pub"
   # The way a provider hands a server over: root, with the owner's key and a password hashed
   # as Windcloud's order form does it (sha512crypt, 5000 rounds; seen on 2026-11-28).
   printf '#cloud-config\ndisable_root: false\nusers:\n  - name: root\n    ssh_authorized_keys:\n      - %s\nchpasswd:\n  expire: false\n  users:\n    - name: root\n      type: hash\n      password: '"'"'%s'"'"'\n' \
-    "$(cat "$run/key.pub")" "$(openssl passwd -6 "$(openssl rand -hex 16)")" > "$run/user-data"
+    "$(cat "$key.pub")" "$(openssl passwd -6 "$(openssl rand -hex 16)")" > "$run/user-data"
   printf 'instance-id: %s\nlocal-hostname: %s\n' "$name" "$name" > "$run/meta-data"
   podman run --detach --name "$name" --device /dev/kvm --security-opt label=disable \
     --env VM_MEMORY="$memory" --env VM_IMAGE=/cache/rocky.qcow2 \
@@ -83,10 +90,12 @@ webservers:
     $name:
       ansible_host: 127.0.0.1
       ansible_port: $(port)
-      ansible_ssh_private_key_file: $PWD/$run/key
+      ansible_ssh_private_key_file: $(realpath "$key")
       ansible_ssh_common_args: -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
       audit_http_port: $(port 80)
       audit_https_port: $(port 443)
+      # Let's Encrypt cannot reach a machine on this computer; Caddy's own CA instead.
+      web_tls_internal: true
 INVENTORY
       echo "vm.sh: $name is up, SSH on 127.0.0.1:$(port)" >&2
       return
@@ -100,7 +109,7 @@ INVENTORY
 
 upload() { # upload <folder> <account> <path on the server>, the way a site's CI does it
   rsync --archive --delete --checksum \
-    -e "ssh -i $run/key -p $(port) ${ssh_options[*]}" "$1" "$2@127.0.0.1:$3"
+    -e "ssh -i $key -p $(port) ${ssh_options[*]}" "$1" "$2@127.0.0.1:$3"
 }
 
 down() {
@@ -129,7 +138,7 @@ machine_test() {
 
 play() {
   uv run --locked ansible-playbook -i "$run/inventory.yml" site.yml \
-    -e @tests/vm/vars.yml -e "vm_key='$(cat "$run/key.pub")'" "$@"
+    -e @tests/vm/vars.yml -e "vm_key='$(cat "$key.pub")'" "$@"
 }
 
 verify() {

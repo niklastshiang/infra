@@ -258,6 +258,33 @@ repositories, certificates are issued again, and the configuration is this repos
 5. A site is empty until its repository deploys again. Re-run its deploy job. The host key
    changed, so update `DEPLOY_KNOWN_HOSTS` (step 8, item 3).
 
+### A rebuild on the test machine
+
+Proves the rebuild without renting a server (golive-4): a fresh machine on this computer, the
+real configuration of `inventory/group_vars/webservers/` and your own key, the same command.
+What differs from the real server: certificates come from Caddy's own CA (Let's Encrypt cannot
+reach the machine), the host key is not compared (the machine is new each time and only
+reachable from this computer), and the sites stay empty, since only their repositories hold
+the deploy keys.
+
+1. Start the machine with the key whose public half is in `base_admin_keys`:
+
+   ```console
+   VM_NAME=golive-4 VM_KEY=~/.ssh/id_ed25519_windcloud scripts/vm.sh up
+   ```
+
+2. Run the same command against it, with the real inventory next to the machine's:
+
+   ```console
+   uv run ansible-playbook -i inventory/hosts.yml -i .vm/golive-4/inventory.yml --limit golive-4 site.yml
+   ```
+
+   Type the admin's password, as in step 5. The machine reboots once; the audit comes last.
+3. Run it a second time: `changed=0`.
+4. The reports are in `reports/golive-4/<date>/`. The watcher reports to Telegram under the
+   name `golive-4`.
+5. Remove the machine: `VM_NAME=golive-4 scripts/vm.sh down`.
+
 ## 10. When something is red
 
 - The run stops at the first failure and names the task. Read the message first.
