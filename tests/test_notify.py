@@ -69,11 +69,35 @@ def texts(telegram) -> list[str]:
     return [m["text"][0] for m in telegram["sent"]]
 
 
+def parts(text: str) -> tuple[str, str]:
+    opener, second = text.split("\n")  # a message is exactly two lines
+    return opener, second
+
+
 def test_a_new_problem_is_one_message(run, telegram):
     assert run("the site does not answer") == 0
-    assert texts(telegram) == ["site.test: the site does not answer"]
+    (text,) = texts(telegram)
+    opener, second = parts(text)
+    assert opener in notify.OPENERS_NEW
+    assert second == "site.test: the site does not answer"
     assert telegram["sent"][0]["chat_id"] == [CHAT]
     assert telegram["paths"] == [f"/bot{TOKEN}/sendMessage"]
+
+
+def test_no_opener_is_an_alarm():
+    for opener in (*notify.OPENERS_NEW, *notify.OPENERS_GONE):
+        assert "🚨" not in opener
+        assert "alarm" not in opener.lower()
+    assert all(o.startswith("🪙 ") for o in notify.OPENERS_NEW)
+    assert all(o.startswith("💰 ") for o in notify.OPENERS_GONE)
+
+
+def test_pick_decides_the_opener():
+    got = notify.messages("n", ["old"], ["new"], pick=lambda options: options[-1])
+    assert got == [
+        ("new", f"{notify.OPENERS_NEW[-1]}\nn: new"),
+        ("old", f"{notify.OPENERS_GONE[-1]}\nn, wieder gut: old"),
+    ]
 
 
 def test_the_same_problem_is_not_reported_again(run, telegram):
@@ -85,7 +109,9 @@ def test_the_same_problem_is_not_reported_again(run, telegram):
 def test_a_problem_that_is_over_is_one_more_message(run, telegram):
     run("the site does not answer")
     assert run() == 0
-    assert texts(telegram)[1] == "site.test, solved: the site does not answer"
+    opener, second = parts(texts(telegram)[1])
+    assert opener in notify.OPENERS_GONE
+    assert second == "site.test, wieder gut: the site does not answer"
     assert run() == 0
     assert len(telegram["sent"]) == 2
 
@@ -93,18 +119,18 @@ def test_a_problem_that_is_over_is_one_more_message(run, telegram):
 def test_each_problem_has_its_own_messages(run, telegram):
     run("a", "b")
     run("b", "c")
-    assert texts(telegram) == [
+    assert [parts(t)[1] for t in texts(telegram)] == [
         "site.test: a",
         "site.test: b",
         "site.test: c",
-        "site.test, solved: a",
+        "site.test, wieder gut: a",
     ]
     assert json.loads(run.state.read_text()) == ["b", "c"]
 
 
 def test_a_problem_named_twice_in_one_run_is_one_message(run, telegram):
     run("a", "a", "  ", "a ")
-    assert texts(telegram) == ["site.test: a"]
+    assert [parts(t)[1] for t in texts(telegram)] == ["site.test: a"]
 
 
 def test_a_message_that_could_not_be_sent_is_tried_again(run, telegram, capsys):
@@ -114,7 +140,7 @@ def test_a_message_that_could_not_be_sent_is_tried_again(run, telegram, capsys):
     assert json.loads(run.state.read_text()) == []
     telegram["status"] = 200
     assert run("a") == 0
-    assert texts(telegram)[-1] == "site.test: a"
+    assert parts(texts(telegram)[-1])[1] == "site.test: a"
 
 
 def test_a_solved_message_that_could_not_be_sent_is_tried_again(run, telegram):
@@ -124,7 +150,7 @@ def test_a_solved_message_that_could_not_be_sent_is_tried_again(run, telegram):
     assert json.loads(run.state.read_text()) == ["a"]
     telegram["status"] = 200
     assert run() == 0
-    assert texts(telegram)[-1] == "site.test, solved: a"
+    assert parts(texts(telegram)[-1])[1] == "site.test, wieder gut: a"
 
 
 def test_the_token_never_appears_in_the_output(run, telegram, capsys):
@@ -153,5 +179,5 @@ def test_an_unreadable_state_counts_as_nothing_reported(run, telegram, content):
     run.state.parent.mkdir(parents=True)
     run.state.write_text(content)
     assert run("a") == 0
-    assert texts(telegram) == ["site.test: a"]
+    assert [parts(t)[1] for t in texts(telegram)] == ["site.test: a"]
     assert json.loads(run.state.read_text()) == ["a"]

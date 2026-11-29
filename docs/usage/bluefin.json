@@ -35,14 +35,21 @@
       }
     },
     "2026-11-29": {
-      "active_minutes": 34,
+      "active_minutes": 67,
       "models": {
         "claude-opus-5-5": {
-          "responses": 32,
-          "input": 94,
-          "output": 17361,
-          "cache_read": 2075848,
-          "cache_write": 48729
+          "responses": 60,
+          "input": 168,
+          "output": 35124,
+          "cache_read": 4805981,
+          "cache_write": 79964
+        },
+        "claude-sonnet-5-5": {
+          "responses": 25,
+          "input": 50,
+          "output": 10666,
+          "cache_read": 1197039,
+          "cache_write": 101949
         }
       }
     }

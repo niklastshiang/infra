@@ -273,7 +273,11 @@ Two watchers, because a server cannot report its own outage.
   others can read stops the run.
 
 Both send one message per new problem and one when it is over, to the owner's Telegram through
-a bot (decided by the owner on 2026-11-26). The bot's token and the chat id are secrets (see below). GitHub's own mail about a
+a bot (decided by the owner on 2026-11-26). The messages are in German with a Geldspeicher
+theme (Entenhausen): two lines, the first a randomly chosen opener from a few, with a Taler 🪙
+(💰 when it is over) as the symbol and no alarm or siren emoji; the second names the server
+and the problem exactly, `<name>: <problem>` or `<name>, wieder gut: <problem>` (decided by the
+owner on 2026-11-29). The bot's token and the chat id are secrets (see below). GitHub's own mail about a
 failed scheduled workflow is the fallback when Telegram itself fails.
 
 ### Secrets

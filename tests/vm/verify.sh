@@ -156,11 +156,12 @@ as_root "systemd-run --quiet --unit=infra-test-failure /bin/false"
 sleep 1
 must "the watcher runs without an error" watch_now
 must "a failed unit is told once" told 1 "^$name: failed: infra-test-failure.service"
+must "the message opens with a Taler line" told 1 "^🪙 "
 must "the next hour tells nothing new" watch_now
 must "the failed unit is still told only once" told 1 "^$name: failed: infra-test-failure.service"
 as_root "systemctl reset-failed infra-test-failure.service"
 must "the watcher runs after the unit is reset" watch_now
-must "its end is told once" told 1 "^$name, solved: failed: infra-test-failure.service"
+must "its end is told once" told 1 "^$name, wieder gut: failed: infra-test-failure.service"
 # AIDE: the machine changed after the database was made (the run wrote sites and settings), so
 # the check before the update finds something; after the renewal it finds nothing.
 must "the nightly AIDE check runs" as_root "/usr/local/libexec/infra/aide-check"
@@ -168,7 +169,7 @@ must "the watcher runs after the AIDE check" watch_now
 must "changed system files are told" told 1 "^$name: AIDE: system files changed"
 must "the database is renewed after the update" as_root "/usr/local/libexec/infra/aide-update && /usr/local/libexec/infra/aide-check"
 must "the watcher runs after the renewal" watch_now
-must "the renewal is told as solved" told 1 "^$name, solved: AIDE: system files changed"
+must "the renewal is told as solved" told 1 "^$name, wieder gut: AIDE: system files changed"
 as_root "systemctl stop fake-telegram"
 
 # watch: the outside watcher (watch.yml) from this computer, against a stand-in for Telegram here
@@ -191,7 +192,7 @@ must "a site that does not answer is told once" heard 1 "^$name, seen from outsi
 as_root "systemctl start caddy"
 sleep 2
 must "the outside watcher runs when the sites are back" outside -e watch_min_cert_days=0
-must "their return is told once" heard 1 "^$name, seen from outside, solved: https://site.test: does not answer$"
+must "their return is told once" heard 1 "^$name, seen from outside, wieder gut: https://site.test: does not answer$"
 # Caddy's own CA signs for twelve hours, so 14 days are always too few here.
 must "the outside watcher runs with the real limit of 14 days" outside
 must "a certificate with fewer than 14 days left is told" heard 1 "^$name, seen from outside: https://site.test.*fewer than 14 days left"
