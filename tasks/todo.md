@@ -177,6 +177,48 @@ files, M three to five.
     (`testing`, `*.mailbox.org`, 86400) are in. Not done on the real server: the owner sets
     the DNS records of the runbook ("MTA-STS") first, then runs the command; later `enforce`.
 
+- [x] **web-7: Stricter headers, a teapot and a text for curl** (the owner, 2026-11-29)
+  - Acceptance: every answer of every site sends `Referrer-Policy: no-referrer` and
+    `X-Frame-Options: DENY`. A site with `teapot: true` answers `/teapot` and `/teapot/` with
+    418, `text/plain; charset=utf-8`, its headers and a teapot with the line `418 I'm a
+    teapot`; a site without it does not. A site's `curl` entry (exact path to file) gives a
+    `User-Agent` starting with `curl/` that file as `text/plain; charset=utf-8` with the
+    site's headers, over HTTPS and over plain HTTP (domain and aliases), only when the file
+    exists; otherwise the page (on HTTP the 301 to HTTPS, as for everyone else). Every answer
+    on a mapped path says `Vary: User-Agent`. The role refuses an invalid `teapot` or `curl`
+    with a clear message. tshia.ng sets `teapot: true` and
+    `curl: {"/": "/terminal.txt", "/en/": "/en/terminal.txt"}`. SPEC.md ("web") first.
+  - Verify: `tests/test_site_check.py` (each fault of teapot and curl named); machine test:
+    `site_check.py` with `tests/vm/expect.json` and the real curl in `tests/vm/verify.sh`
+    (headers on a page and a 404, 418 with headers and body, 404 on `other.test`, curl and a
+    browser on `/` over HTTPS and HTTP, curl on `/en/` without its file gets the page).
+  - Files: `SPEC.md`, `roles/web/`, `roles/audit/`, `scripts/site_check.py`, `tests/`,
+    `inventory/group_vars/webservers/sites.yml`
+  - Size: M · Depends on: web-6
+  - Done (2026-11-29): headers in `web_headers` and `audit_headers`; the Caddyfile has a
+    `handle @teapot` with `respond … 418` per site that sets it, `@curlN` matchers (path,
+    `User-Agent curl/*`, `file`) that rewrite to the file, and for a site with `curl` an
+    `http://<domain>, http://<alias>` block that serves the text to curl and redirects
+    everything else; an assert checks both entries. `site_check.py` checks the teapot (or its
+    absence) and every `curl` path with a curl and a browser `User-Agent` over HTTPS and HTTP;
+    its other requests send no `User-Agent`, so the HTTP redirect check stays. The machine
+    test's site sets both. Not done on the real server: the run, and the website's
+    `/terminal.txt` (until it is uploaded, curl gets the page).
+
+- [ ] **web-8: An onion address for the sites** (the owner, 2026-11-29: "für die Zukunft")
+  - Acceptance: tshia.ng is also reachable as a Tor onion service (v3) on the same server:
+    Tor from the distribution's or the Tor Project's pinned repository, the service's key made
+    on the server and kept out of the repository, Caddy answering the onion name over HTTP with
+    the site's headers, and an `Onion-Location` header on the HTTPS site. The audit still
+    passes (CIS, Lynis, ssh-audit); the hardening role's values hold for Tor's files. The
+    privacy page of the website names it if it changes what the server processes.
+  - Open before it starts: whether the onion key is backed up (a rebuild otherwise gives a new
+    address), and which sites get one.
+  - Verify: the machine test reaches the onion service through Tor inside the machine;
+    `scripts/check.sh full`.
+  - Files: `roles/web`, a new role or tasks for Tor, `SPEC.md`, `docs/runbook.md`
+  - Size: M · Depends on: web-7
+
 ## Phase 4: deploy
 
 - [x] **deploy-1: One upload account per site** (2026-11-26; the package is `rsync-rrsync`; a

@@ -7,7 +7,8 @@
         "Strict-Transport-Security": "max-age=300",
         "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
         "X-Content-Type-Options": "nosniff",
-        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Referrer-Policy": "no-referrer",
+        "X-Frame-Options": "DENY",
         "Permissions-Policy": "accelerometer=(), autoplay=(), browsing-topics=(), camera=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), usb=(), xr-spatial-tracking=()",
         "Cross-Origin-Opener-Policy": "same-origin",
         "Cross-Origin-Resource-Policy": "same-origin"
@@ -23,7 +24,9 @@
       ],
       "immutable": ["/css/site.min.*.css", "*_hu_*"],
       "short_cache": ["/fonts/*"],
-      "mta_sts": {"mode": "testing", "mx": ["*.mail.test", "mx.other.test"], "max_age": 86400}
+      "mta_sts": {"mode": "testing", "mx": ["*.mail.test", "mx.other.test"], "max_age": 86400},
+      "teapot": true,
+      "curl": {"/": "/terminal.txt", "/en/": "/en/terminal.txt"}
     },
     {
       "domain": "other.test",
@@ -31,7 +34,8 @@
       "headers": {
         "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
         "Content-Security-Policy": "default-src 'none'; media-src 'self'; style-src 'self'",
-        "X-Content-Type-Options": "nosniff"
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY"
       }
     }
   ]

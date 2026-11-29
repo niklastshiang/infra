@@ -12,10 +12,14 @@ nothing the server's configuration says about itself.
 The file: {"sites": [{"domain": "…", "aliases": ["…"], "headers": {"name": "value"},
 "redirects": [{"from": "/a", "to": "/b/"}], "error_pages": [{"path": "/", "page": "/404.html"}],
 "immutable": ["/css/*.css"], "short_cache": ["/fonts/*"], "empty": false,
-"mta_sts": {"mode": "testing", "mx": ["*.mail.test"], "max_age": 86400}}]}. Everything but
-"domain" may be left out. "empty" says that nobody has uploaded the site yet: its start page
-must then answer 404, and its pages, compression and caching are not checked. TLS, the
-headers and every redirect are.
+"mta_sts": {"mode": "testing", "mx": ["*.mail.test"], "max_age": 86400}, "teapot": true,
+"curl": {"/": "/terminal.txt"}}]}. Everything but "domain" may be left out. "empty" says that
+nobody has uploaded the site yet: its start page must then answer 404, and its pages,
+compression, caching and texts for curl are not checked. TLS, the headers, every redirect and
+the teapot are. "teapot" says that /teapot answers 418; without it, /teapot must not. "curl"
+maps a path to the file curl gets there instead of the page, when that file exists, over HTTPS
+and over plain HTTP (where everyone else gets the 301). Requests carry no User-Agent unless a
+check needs one, so the plain HTTP check of every site still expects the 301.
 
 Exit 0 = every site answers as expected, 1 = at least one difference (each is named),
 2 = the check could not run. Standard library only.
@@ -52,6 +56,10 @@ IMMUTABLE = "public, max-age=31536000, immutable"
 SHORT_CACHE_MAX = 7 * 24 * 3600
 MISSING = "/this-path-does-not-exist-c4e1"
 TIMEOUT = 10
+PLAIN_TEXT = "text/plain;charset=utf-8"
+TEAPOT_LINE = b"418 I'm a teapot"
+CURL_AGENT = "curl/8.11.1"
+BROWSER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
 
 
 @dataclass
@@ -96,8 +104,15 @@ class _Connection(http.client.HTTPSConnection):
         self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
 
 
-def fetch(where: Where, scheme: str, name: str, path: str, accept_encoding: str = "") -> Answer:
-    """One request, redirects not followed."""
+def fetch(
+    where: Where,
+    scheme: str,
+    name: str,
+    path: str,
+    accept_encoding: str = "",
+    user_agent: str = "",
+) -> Answer:
+    """One request, redirects not followed. No User-Agent unless one is given."""
     address = where.address or name
     if scheme == "https":
         conn: http.client.HTTPConnection = _Connection(
@@ -107,6 +122,8 @@ def fetch(where: Where, scheme: str, name: str, path: str, accept_encoding: str 
         conn = http.client.HTTPConnection(address, where.http_port, timeout=TIMEOUT)
     try:
         headers = {"Host": name, "Accept-Encoding": accept_encoding or "identity"}
+        if user_agent:
+            headers["User-Agent"] = user_agent
         conn.request("GET", path, headers=headers)
         response = conn.getresponse()
         found: dict[str, str] = {}
@@ -150,6 +167,15 @@ def check_headers(report: Report, where: str, answer: Answer, expected: dict[str
     if policy is not None:
         for problem in script_problems(policy):
             report.expect(False, where, f"Content-Security-Policy: {problem}")
+
+
+def content_type(answer: Answer) -> str:
+    return answer.headers.get("content-type", "").lower().replace(" ", "")
+
+
+def varies_by_agent(answer: Answer) -> bool:
+    vary = answer.headers.get("vary", "")
+    return "user-agent" in [part.strip().lower() for part in vary.split(",")]
 
 
 def linked_paths(html: bytes) -> set[str]:
@@ -211,6 +237,7 @@ def check_pages(report: Report, where: Where, site: dict) -> None:
     check_headers(report, f"{base}/", page, expected)
     if site.get("empty"):
         check_redirects(report, where, site)
+        check_teapot(report, where, site)
         return
     age = max_age(page.headers.get("cache-control"))
     report.expect(
@@ -245,14 +272,118 @@ def check_pages(report: Report, where: Where, site: dict) -> None:
 
     text = fetch(where, "https", name, "/.well-known/security.txt")
     if text.status == 200:
-        kind = text.headers.get("content-type", "").lower().replace(" ", "")
         report.expect(
-            kind == "text/plain;charset=utf-8",
+            content_type(text) == PLAIN_TEXT,
             f"{base}/.well-known/security.txt",
             f"Content-Type is {text.headers.get('content-type')!r}",
         )
 
+    check_curl(report, where, site)
     check_redirects(report, where, site)
+    check_teapot(report, where, site)
+
+
+def check_teapot(report: Report, where: Where, site: dict) -> None:
+    """/teapot answers 418 as text with the site's headers when the site says `teapot`, and
+    not 418 when it does not (SPEC.md, "web"; RFC 2324, RFC 9110 section 15.5.19)."""
+    name = site["domain"]
+    expected = site.get("headers", {})
+    if not site.get("teapot"):
+        answer = fetch(where, "https", name, "/teapot")
+        report.expect(
+            answer.status != 418,
+            f"https://{name}/teapot",
+            "status 418, but the site has no teapot",
+        )
+        return
+    for path in ("/teapot", "/teapot/"):
+        here = f"https://{name}{path}"
+        answer = fetch(where, "https", name, path)
+        report.expect(answer.status == 418, here, f"status {answer.status}, expected 418")
+        report.expect(
+            content_type(answer) == PLAIN_TEXT,
+            here,
+            f"Content-Type is {answer.headers.get('content-type')!r}",
+        )
+        report.expect(TEAPOT_LINE in answer.body, here, 'the body does not say "418 I\'m a teapot"')
+        check_headers(report, here, answer, expected)
+
+
+def check_curl(report: Report, where: Where, site: dict) -> None:
+    """A path of the site's `curl` entry: curl gets the file as text when it exists and the
+    page when it does not; a browser always gets the page; both answers say Vary: User-Agent
+    (SPEC.md, "web")."""
+    name = site["domain"]
+    expected = site.get("headers", {})
+    for path, file in sorted(site.get("curl", {}).items()):
+        here = f"https://{name}{path}"
+        text = fetch(where, "https", name, file)
+        browser = fetch(where, "https", name, path, user_agent=BROWSER_AGENT)
+        terminal = fetch(where, "https", name, path, user_agent=CURL_AGENT)
+        for label, answer in (("a browser", browser), ("curl", terminal)):
+            report.expect(
+                answer.status == 200, here, f"status {answer.status} for {label}, expected 200"
+            )
+            report.expect(
+                varies_by_agent(answer),
+                here,
+                f"Vary for {label} is {answer.headers.get('vary')!r}, expected User-Agent",
+            )
+            check_headers(report, here, answer, expected)
+        report.expect(
+            content_type(browser).startswith("text/html"),
+            here,
+            f"a browser gets {browser.headers.get('content-type')!r}, expected text/html",
+        )
+        if text.status == 200:
+            report.expect(terminal.body == text.body, here, f"curl does not get {file}")
+            report.expect(
+                content_type(terminal) == PLAIN_TEXT,
+                here,
+                f"Content-Type for curl is {terminal.headers.get('content-type')!r}",
+            )
+        else:
+            report.expect(
+                terminal.body == browser.body,
+                here,
+                f"curl does not get the page ({file} is missing)",
+            )
+        check_curl_http(report, where, site, path, text.body if text.status == 200 else None)
+
+
+def check_curl_http(
+    report: Report, where: Where, site: dict, path: str, text: bytes | None
+) -> None:
+    """The same path over plain HTTP (`curl tshia.ng`): curl gets the text there too when it
+    exists, everyone else and curl without the text get the 301 to HTTPS."""
+    name = site["domain"]
+    here = f"http://{name}{path}"
+    target = f"https://{name}{path}"
+    browser = fetch(where, "http", name, path, user_agent=BROWSER_AGENT)
+    terminal = fetch(where, "http", name, path, user_agent=CURL_AGENT)
+    for label, answer, status in (
+        ("a browser", browser, 301),
+        ("curl", terminal, 301 if text is None else 200),
+    ):
+        report.expect(
+            answer.status == status, here, f"status {answer.status} for {label}, expected {status}"
+        )
+        if status == 301:
+            location = answer.headers.get("location", "")
+            report.expect(location == target, here, f"{label} is sent to {location!r}")
+    if text is not None and terminal.status == 200:
+        report.expect(terminal.body == text, here, "curl does not get the text")
+        report.expect(
+            content_type(terminal) == PLAIN_TEXT,
+            here,
+            f"Content-Type for curl is {terminal.headers.get('content-type')!r}",
+        )
+        report.expect(
+            varies_by_agent(terminal),
+            here,
+            f"Vary for curl is {terminal.headers.get('vary')!r}, expected User-Agent",
+        )
+        check_headers(report, here, terminal, site.get("headers", {}))
 
 
 def mta_sts_policy(entry: dict) -> bytes:

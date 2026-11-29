@@ -68,6 +68,25 @@
   loop_control:
     label: "{{ item.domain }}"
 
+# The same for the teapot and the texts for curl: a wrong path would reach the Caddyfile as
+# syntax, and `caddy validate` would name the Caddyfile instead of the entry (SPEC.md, "web").
+- name: Every teapot and curl entry is valid
+  ansible.builtin.assert:
+    that:
+      - item.teapot | default(false) is boolean
+      - item.curl | default({}) is mapping
+      - item.curl | default({}) | list | map('string') | reject('regex', web_curl_path_pattern) | list | length == 0
+      - item.curl | default({}) | dict2items | map(attribute='value') | map('string') | reject('regex', web_curl_path_pattern) | list | length == 0
+      - item.curl | default({}) | dict2items | map(attribute='value') | map('string') | select('match', '.*/$') | list | length == 0
+    quiet: true
+    fail_msg: >-
+      {{ item.domain }}: teapot is true or false; curl maps exact paths to files of the site,
+      each an absolute path such as / or /terminal.txt (letters, digits, . _ ~ -, no part that
+      starts with a dot; a file does not end with /)
+  loop: "{{ sites }}"
+  loop_control:
+    label: "{{ item.domain }}"
+
 # The policy is a file Caddy serves: a change needs no reload. Lines end with CRLF
 # (RFC 8461, section 3.2), also the last one.
 - name: The folder of a site's MTA-STS policy exists

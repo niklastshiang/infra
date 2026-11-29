@@ -1,0 +1,2 @@
+[1;36mtshia.ng[0m in the terminal
+A test text for curl.

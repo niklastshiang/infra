@@ -34,6 +34,10 @@ sites:
       mode: testing
       mx: ["*.mail.test", "mx.other.test"]
       max_age: 86400
+    teapot: true
+    # The text exists for / (tests/vm/site/terminal.txt) and is missing for /en/, where curl
+    # gets the page.
+    curl: {"/": "/terminal.txt", "/en/": "/en/terminal.txt"}
   - domain: other.test
     # The second site has an alias too: each alias must carry its own site's headers.
     aliases: [www.other.test]

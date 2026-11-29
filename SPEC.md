@@ -115,7 +115,7 @@ sites:
       - { from: /tools, to: /werkzeuge/ }
       - { from: /book, to: /projekte/ }
       - { from: /rss.xml, to: /blog/index.xml }
-      - { from: /atom.xml, to: /blog/index.xml }
+      - { from: /atom.xml, to: /blog/atom.xml }
       - { from: /de, to: / }
     error_pages:
       - { path: /en/, page: /en/404.html }
@@ -127,6 +127,8 @@ sites:
       mode: testing                  # enforce, testing or none
       mx: ["*.mailbox.org"]          # the hosts that may receive the site's mail
       max_age: 86400                 # seconds, 0 to 31557600
+    teapot: true                     # optional: /teapot answers 418 (below)
+    curl: {"/": "/terminal.txt", "/en/": "/en/terminal.txt"}   # optional: a text for curl (below)
 ```
 
 For every site Caddy does the following.
@@ -140,9 +142,13 @@ For every site Caddy does the following.
   `/etc/infra/caddy-acme-ca`; its change is what restarts Caddy. A run that changes neither it
   nor the sandbox only reloads.
 - **HTTP** answers with a 301 to HTTPS.
-- **Headers** on every answer, error pages and redirects included: the seven headers of
-  `docs/security-headers.md` in `tshia.ng`. They are the default for every site. A site may
-  replace the `Content-Security-Policy` with its own, and nothing else.
+- **Headers** on every answer, error pages and redirects included: the headers of
+  `docs/security-headers.md` in `tshia.ng`, with two changes the owner decided on 2026-11-29:
+  `Referrer-Policy: no-referrer` (instead of `strict-origin-when-cross-origin`) and, as an
+  eighth header, `X-Frame-Options: DENY`. `frame-ancestors 'none'` in the policy already
+  forbids framing; the header is for older clients and the scanners that ask for it
+  (internet.nl). They are the default for every site. A site may replace the
+  `Content-Security-Policy` with its own, and nothing else.
 - **Scripts:** the default policy allows none. A site's own policy may allow scripts from the
   site itself (`script-src 'self'`) and nothing wider: no inline script, no `eval`, no other
   host. The owner, on 2026-11-26: tshia.ng gets one script, the tab prank of
@@ -193,6 +199,29 @@ For every site Caddy does the following.
   https://www.rfc-editor.org/rfc/rfc8460): the TXT record `_smtp._tls.<domain>` holds
   `v=TLSRPTv1; rua=mailto:<address>`.
 - **`/.well-known/security.txt`** is served as `text/plain; charset=utf-8`.
+- **Teapot** (web-7; the owner, 2026-11-29): a site with `teapot: true` answers `/teapot` and
+  `/teapot/` with status 418, `Content-Type: text/plain; charset=utf-8`, the site's headers and
+  a short body: a small ASCII-art teapot, the line `418 I'm a teapot` and the RFCs (RFC 2324;
+  RFC 9110, section 15.5.19). The body is `web_teapot` in the role's defaults. A site without
+  it answers `/teapot` like any other path (404 unless it has such a page). tshia.ng sets it.
+- **A text for curl** (web-7; the owner, 2026-11-29): a site's `curl` entry maps exact paths
+  to files of the site. When a request's `User-Agent` starts with `curl/`, its path is exactly
+  one of the keys and the file exists, Caddy answers with that file instead of the page:
+  status 200, `Content-Type: text/plain; charset=utf-8`, the site's headers. When the file is
+  missing, curl gets the page like everyone else. A browser always gets the page. Every answer
+  on a mapped path, curl's or not, says `Vary: User-Agent`, so that no cache hands the one to
+  the other. The same holds over plain HTTP, for the domain and its aliases, so that
+  `curl tshia.ng` shows the text: curl on a mapped path whose file exists gets it there with
+  status 200 and the site's headers; every other request on HTTP (another path, another
+  client, a missing file) is redirected to HTTPS as before, with `Vary: User-Agent` on the
+  mapped paths. HSTS stays as it is; browsers never ask tshia.ng over plain HTTP once they
+  know it. tshia.ng maps `/` to `/terminal.txt` and `/en/` to `/en/terminal.txt`: plain text
+  with ANSI colour codes that the website's Hugo builds. The role refuses a `teapot` that is
+  not true or false, a `curl` that is not a mapping, and a path or file that is not an
+  absolute path of letters, digits, `.`, `_`, `~` and `-` with no part that starts with a dot,
+  or a file that ends with `/`. `scripts/site_check.py` asks with a curl and a browser
+  `User-Agent` over HTTPS and HTTP; its other requests send none, so its check that plain
+  HTTP redirects is unchanged.
 - **Logs:** Caddy writes no access log (decided by the owner on 2026-11-26). Errors go to the
   journal. The server therefore stores no visitor's IP address, and nobody can look up later
   who requested what. The hosting section of the website's privacy statement says so. An error
@@ -441,7 +470,7 @@ Comments say why, in English. Commit messages in English.
 2. The CIS scan reports no failing rule outside `hardening/exceptions.yml`, and the owner has
    approved every exception in that file.
 3. ssh-audit reports no failure and no warning; Lynis reports no warning.
-4. `scripts/site_check.py` passes for tshia.ng: the seven headers on a page, on a 404 and on a
+4. `scripts/site_check.py` passes for tshia.ng: the eight headers on a page, on a 404 and on a
    redirect; every redirect of the list with and without a trailing slash; `/de/` to `/`; the
    German and the English 404 page; TLS 1.2 and 1.3 only; HTTP to HTTPS with a 301.
 5. The deploy job of `tshia.ng` uploads the site on a push to `main`, and the deploy key can do

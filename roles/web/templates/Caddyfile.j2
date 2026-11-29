@@ -45,6 +45,34 @@ http:// {
 	import site{{ site_index }}_headers
 	root * {{ web_root }}/{{ site.domain }}
 	encode zstd gzip
+{% if site.teapot | default(false) %}
+	# /teapot answers 418 as text, with the site's headers (RFC 2324; RFC 9110, 15.5.19).
+	@teapot path /teapot /teapot/
+	handle @teapot {
+		header Content-Type "text/plain; charset=utf-8"
+		respond <<TEAPOT
+{% for line in web_teapot.splitlines() %}
+			{{ line }}
+{% endfor %}
+
+			TEAPOT 418
+	}
+{% endif %}
+{% if site.curl | default({}) %}
+	# On these paths curl gets a text instead of the page, when its file exists. Every answer
+	# there says Vary: User-Agent, so that no cache hands the one to the other.
+	@curl_paths path {{ site.curl | dictsort | map('first') | join(' ') }}
+	header @curl_paths Vary User-Agent
+{% for path, file in site.curl | dictsort %}
+	@curl{{ loop.index }} {
+		path {{ path }}
+		header User-Agent curl/*
+		file {{ file }}
+	}
+	header @curl{{ loop.index }} Content-Type "text/plain; charset=utf-8"
+	rewrite @curl{{ loop.index }} {{ file }}
+{% endfor %}
+{% endif %}
 {% for redirect in site.redirects | default([]) %}
 {% set from = redirect.from | regex_replace('/$', '') %}
 	redir {{ from }} {{ redirect.to }} 301
@@ -88,6 +116,33 @@ http:// {
 		import site{{ site_index }}_headers
 	}
 }
+{% if site.curl | default({}) %}
+
+# `curl {{ site.domain }}` asks over plain HTTP: curl gets the text of a mapped path here too,
+# when its file exists. Every other request is redirected as by http:// above.
+{{ ([site.domain] + site.aliases | default([])) | map('regex_replace', '^', 'http://') | join(', ') }} {
+	header -Server
+	root * {{ web_root }}/{{ site.domain }}
+	@curl_paths path {{ site.curl | dictsort | map('first') | join(' ') }}
+	header @curl_paths Vary User-Agent
+{% for path, file in site.curl | dictsort %}
+	@curl{{ loop.index }} {
+		path {{ path }}
+		header User-Agent curl/*
+		file {{ file }}
+	}
+	handle @curl{{ loop.index }} {
+		import site{{ site_index }}_headers
+		header Content-Type "text/plain; charset=utf-8"
+		rewrite * {{ file }}
+		file_server
+	}
+{% endfor %}
+	handle {
+		redir https://{host}{uri} 301
+	}
+}
+{% endif %}
 {% if site.mta_sts is defined %}
 
 # MTA-STS policy host of {{ site.domain }} (RFC 8461, section 3.2): the policy file and

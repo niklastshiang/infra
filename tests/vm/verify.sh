@@ -122,6 +122,44 @@ policy="$(curl --silent --cacert "$run/root.crt" --resolve "mta-sts.site.test:$(
 must "the MTA-STS policy ends its lines with CRLF" test "$policy" = 'version:STSv1\r\nmode:testing\r\nmx:*.mail.test\r\nmx:mx.other.test\r\nmax_age:86400\r\n'
 must "the MTA-STS host answers 404 for another path" test "$(curl --silent --cacert "$run/root.crt" --resolve "mta-sts.site.test:$(port 443):127.0.0.1" --output /dev/null --write-out '%{http_code}' "https://mta-sts.site.test:$(port 443)/")" = 404
 must "/.well-known/ is still served" test "$(status_of /.well-known/security.txt)" = 200
+# Headers, teapot and the text for curl (web-7), asked with the real curl. site_check.py checks
+# the same with its own agents; here the User-Agent is curl's own.
+ask() { # ask <scheme> <host> <path> [curl options…]: the answer's head and body
+  local scheme="$1" host="$2" path="$3" port
+  shift 3
+  port="$(port "$([[ "$scheme" == https ]] && echo 443 || echo 80)")"
+  curl --silent --include --cacert "$run/root.crt" --resolve "$host:$port:127.0.0.1" "$@" \
+    "$scheme://$host:$port$path" | tr -d '\r'
+}
+browser=(--user-agent "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0")
+for path in / /this-path-does-not-exist; do
+  must "$path sends Referrer-Policy: no-referrer" grep -qix 'referrer-policy: no-referrer' <<< "$(ask https site.test "$path")"
+  must "$path sends X-Frame-Options: DENY" grep -qix 'x-frame-options: deny' <<< "$(ask https site.test "$path")"
+done
+teapot="$(ask https site.test /teapot)"
+must "/teapot answers 418" grep -q '^HTTP/[0-9.]* 418' <<< "$teapot"
+must "/teapot is text" grep -qix 'content-type: text/plain; charset=utf-8' <<< "$teapot"
+must "/teapot says what it is" grep -qx "418 I'm a teapot" <<< "$teapot"
+must "/teapot carries the site's headers" grep -qix 'x-frame-options: deny' <<< "$teapot"
+must "/teapot/ answers 418 too" grep -q '^HTTP/[0-9.]* 418' <<< "$(ask https site.test /teapot/)"
+must "/teapot is 404 on a site without the teapot" grep -q '^HTTP/[0-9.]* 404' <<< "$(ask https other.test /teapot)"
+text="$(cat tests/vm/site/terminal.txt)"
+by_curl="$(ask https site.test /)"
+must "curl gets the text on /" test "${by_curl#*$'\n\n'}" = "$text"
+must "curl's text is plain text" grep -qix 'content-type: text/plain; charset=utf-8' <<< "$by_curl"
+must "curl's text says Vary: User-Agent" grep -qix 'vary: user-agent' <<< "$by_curl"
+by_browser="$(ask https site.test / "${browser[@]}")"
+must "a browser gets the page on /" grep -q '<title>Testseite</title>' <<< "$by_browser"
+must "the page says Vary: User-Agent" grep -qix 'vary: user-agent' <<< "$by_browser"
+must "curl gets the page on /en/, where the text is missing" grep -q 'The English start page' <<< "$(ask https site.test /en/)"
+plain_curl="$(ask http site.test /)"
+must "curl over HTTP gets the text on / with 200" grep -q '^HTTP/[0-9.]* 200' <<< "$plain_curl"
+must "and it is the text" test "${plain_curl#*$'\n\n'}" = "$text"
+must "and it carries the site's headers" grep -qix 'x-frame-options: deny' <<< "$plain_curl"
+must "curl over HTTP on the alias gets the text too" test "$(ask http www.site.test / | sed '1,/^$/d')" = "$text"
+must "a browser over HTTP on / is still sent to HTTPS" grep -qix 'location: https://site.test/' <<< "$(ask http site.test / "${browser[@]}")"
+must "curl over HTTP on another path is still sent to HTTPS" grep -qix 'location: https://site.test/jetzt/' <<< "$(ask http site.test /jetzt/)"
+must "curl over HTTP on /en/, without its text, is sent to HTTPS" grep -qix 'location: https://site.test/en/' <<< "$(ask http site.test /en/)"
 
 # hardening: CIS Level 2 Server
 exceptions="$(grep -c '^  - rule: ' hardening/exceptions.yml || true)"

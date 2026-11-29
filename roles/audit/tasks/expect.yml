@@ -24,6 +24,8 @@
             'immutable': site.immutable | default([]),
             'short_cache': site.short_cache | default([]),
             'mta_sts': site.mta_sts | default(none),
+            'teapot': site.teapot | default(false),
+            'curl': site.curl | default({}),
             'empty': site.domain in audit_empty_sites}) -%}
       {%- endfor -%}
       {{ out }}

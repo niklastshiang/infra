@@ -15,7 +15,7 @@ sites:
       - { from: /tools, to: /werkzeuge/ }
       - { from: /book, to: /projekte/ }
       - { from: /rss.xml, to: /blog/index.xml }
-      - { from: /atom.xml, to: /blog/index.xml }
+      - { from: /atom.xml, to: /blog/atom.xml }
       - { from: /de, to: / }
     error_pages:
       - { path: /en/, page: /en/404.html }
@@ -31,3 +31,9 @@ sites:
       mode: testing
       mx: ["*.mailbox.org"]
       max_age: 86400
+    # /teapot answers 418 I'm a teapot (SPEC.md, "web"; the owner, 2026-11-29).
+    teapot: true
+    # `curl tshia.ng` gets a text with ANSI colours instead of the page, over HTTP and HTTPS:
+    # the website's Hugo builds it as /terminal.txt and /en/terminal.txt. Until a file is
+    # uploaded, curl gets the page (on HTTP the 301) like everyone else (SPEC.md, "web").
+    curl: {"/": "/terminal.txt", "/en/": "/en/terminal.txt"}

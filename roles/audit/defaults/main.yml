@@ -37,7 +37,8 @@ audit_default_csp: >-
   form-action 'none'; frame-ancestors 'none'
 audit_headers:
   X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
   Permissions-Policy: >-
     accelerometer=(), autoplay=(), browsing-topics=(), camera=(), display-capture=(),
     encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(),

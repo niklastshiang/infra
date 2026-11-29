@@ -46,6 +46,11 @@ PAGE = (
     b'<a href="https://example.org/x">out</a><a href="//cdn.example.org/y">cdn</a>'
     b'<a href="/jetzt/#top">now</a></html>'
 )
+EN_PAGE = b"<html>English</html>"
+TEXT = b"\x1b[1mtshia.ng\x1b[0m\n"
+TEAPOT = b"  _\n (_)\n418 I'm a teapot\n"
+PLAIN = "text/plain; charset=utf-8"
+HTML = "text/html; charset=utf-8"
 
 
 def handler_for(faults: set[str], plain: bool):
@@ -86,9 +91,39 @@ def handler_for(faults: set[str], plain: bool):
                 return self.answer(200, POLICY)
             return self.answer(404)
 
+        def teapot(self):
+            if "teapot-200" in faults:
+                return self.answer(200, TEAPOT, **{"Content-Type": PLAIN})
+            body = b"a teapot" if "teapot-body" in faults else TEAPOT
+            kind = HTML if "teapot-type" in faults else PLAIN
+            return self.answer(418, body, **{"Content-Type": kind})
+
+        def page(self, path, body):
+            """A page that may have a text for curl (the site's `curl` entry)."""
+            if "curl" not in faults:
+                return self.answer(200, body, **{"Content-Type": HTML})
+            vary = {} if "curl-no-vary" in faults else {"Vary": "User-Agent"}
+            agent = self.headers.get("User-Agent", "")
+            by_curl = agent.startswith("curl/") and "curl-ignored" not in faults
+            if path == "/" and (by_curl or "curl-always" in faults):
+                kind = HTML if "curl-type" in faults else PLAIN
+                return self.answer(200, TEXT, **{"Content-Type": kind}, **vary)
+            if path == "/en/" and by_curl and "curl-missing-404" in faults:
+                return self.answer(404, b"not found", **vary)
+            return self.answer(200, body, **{"Content-Type": HTML}, **vary)
+
         def do_GET(self):  # the name http.server asks for
             host = self.headers.get("Host", "")
             path = self.path
+            agent = self.headers.get("User-Agent", "")
+            by_curl = agent.startswith("curl/") and "curl-http-redirect" not in faults
+            if plain and "curl" in faults and path == "/" and by_curl:
+                kind = HTML if "curl-type" in faults else PLAIN
+                return self.answer(200, TEXT, **{"Content-Type": kind, "Vary": "User-Agent"})
+            if plain and "curl-http-everyone" in faults and path == "/":
+                return self.answer(200, TEXT, **{"Content-Type": PLAIN, "Vary": "User-Agent"})
+            if plain and "curl-http-missing" in faults and path == "/en/":
+                return self.answer(200, EN_PAGE, **{"Content-Type": HTML})
             if plain:
                 status = 308 if "http-308" in faults else 301
                 return self.answer(status, Location=f"https://{host}{path}")
@@ -105,16 +140,22 @@ def handler_for(faults: set[str], plain: bool):
                 if "alias-headers" in faults:
                     extra["Strict-Transport-Security"] = FULL_HSTS
                 return self.answer(301, Location=target, **extra)
+            if path in ("/teapot", "/teapot/") and "teapot" in faults:
+                return self.teapot()
             if "empty" in faults and path not in ("/now", "/now/"):
                 return self.answer(404)
-            if path == "/":
+            if path == "/" and self.headers.get("Accept-Encoding", "") != "identity":
                 extra = {}
                 asked = self.headers.get("Accept-Encoding", "")
                 if asked in ("zstd", "gzip") and "no-compression" not in faults:
                     extra["Content-Encoding"] = asked
-                if "page-cached" in faults:
-                    extra["Cache-Control"] = "max-age=31536000"
                 return self.answer(200, PAGE, **extra)
+            if path == "/" and "page-cached" in faults:
+                return self.answer(200, PAGE, **{"Cache-Control": "max-age=31536000"})
+            if path in ("/", "/en/"):
+                return self.page(path, PAGE if path == "/" else EN_PAGE)
+            if path == "/terminal.txt":
+                return self.answer(200, TEXT, **{"Content-Type": PLAIN})
             if path in ("/now", "/now/"):
                 if "redirect-status" in faults:
                     return self.answer(302, Location="/jetzt/")
@@ -412,3 +453,77 @@ def test_each_policy_fault_is_named(serve, fault, says):
 
 def test_a_site_without_an_entry_is_not_asked_for_a_policy(serve):
     assert not any("mta-sts" in p for p in problems(serve("policy-everywhere")))
+
+
+TEAPOT_SITE = {**SITE, "teapot": True}
+
+
+def test_a_site_with_a_teapot_has_no_problem(serve):
+    assert problems(serve("teapot"), TEAPOT_SITE) == []
+
+
+@pytest.mark.parametrize(
+    ("fault", "says"),
+    [
+        ("teapot-200", "https://site.test/teapot: status 200, expected 418"),
+        ("teapot-200", "https://site.test/teapot/: status 200, expected 418"),
+        ("teapot-type", "/teapot: Content-Type is 'text/html; charset=utf-8'"),
+        ("teapot-body", '/teapot: the body does not say "418 I\'m a teapot"'),
+        ("header-missing", "/teapot: header X-Content-Type-Options is None"),
+    ],
+)
+def test_each_teapot_fault_is_named(serve, fault, says):
+    found = problems(serve("teapot", fault), TEAPOT_SITE)
+    assert any(says in problem for problem in found), found
+
+
+def test_a_site_without_the_teapot_has_none(serve):
+    found = problems(serve("teapot"))
+    assert "https://site.test/teapot: status 418, but the site has no teapot" in found
+
+
+def test_a_site_without_files_still_has_its_teapot(serve):
+    assert problems(serve("empty", "teapot"), {**TEAPOT_SITE, "empty": True}) == []
+    found = problems(serve("empty"), {**TEAPOT_SITE, "empty": True})
+    assert "https://site.test/teapot: status 404, expected 418" in found
+
+
+CURL_SITE = {**SITE, "curl": {"/": "/terminal.txt", "/en/": "/en/terminal.txt"}}
+
+
+def test_a_site_with_a_text_for_curl_has_no_problem(serve):
+    assert problems(serve("curl"), CURL_SITE) == []
+
+
+@pytest.mark.parametrize(
+    ("fault", "says"),
+    [
+        ("curl-ignored", "https://site.test/: curl does not get /terminal.txt"),
+        ("curl-always", "https://site.test/: a browser gets 'text/plain; charset=utf-8'"),
+        ("curl-type", "https://site.test/: Content-Type for curl is 'text/html; charset=utf-8'"),
+        ("curl-no-vary", "https://site.test/: Vary for a browser is None, expected User-Agent"),
+        ("curl-no-vary", "https://site.test/: Vary for curl is None, expected User-Agent"),
+        ("curl-no-vary", "https://site.test/en/: Vary for curl is None, expected User-Agent"),
+        ("curl-missing-404", "https://site.test/en/: status 404 for curl, expected 200"),
+        ("curl-missing-404", "https://site.test/en/: curl does not get the page"),
+        ("header-missing", "https://site.test/en/: header X-Content-Type-Options is None"),
+        ("curl-http-redirect", "http://site.test/: status 301 for curl, expected 200"),
+        ("curl-type", "http://site.test/: Content-Type for curl is 'text/html; charset=utf-8'"),
+        ("header-missing", "http://site.test/: header X-Content-Type-Options is None"),
+        ("curl-http-everyone", "http://site.test/: status 200 for a browser, expected 301"),
+        ("curl-http-missing", "http://site.test/en/: status 200 for curl, expected 301"),
+    ],
+)
+def test_each_curl_fault_is_named(serve, fault, says):
+    found = problems(serve("curl", fault), CURL_SITE)
+    assert any(says in problem for problem in found), found
+
+
+def test_vary_may_name_more_than_the_user_agent():
+    answer = site_check.Answer(200, {"vary": "Accept-Encoding, user-agent"})
+    assert site_check.varies_by_agent(answer)
+    assert not site_check.varies_by_agent(site_check.Answer(200, {"vary": "Accept-Encoding"}))
+
+
+def test_a_site_without_files_is_not_asked_for_its_text(serve):
+    assert problems(serve("empty", "curl"), {**CURL_SITE, "empty": True}) == []
