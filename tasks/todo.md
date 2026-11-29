@@ -302,14 +302,17 @@ files, M three to five.
     chat id as repository secrets, and one real message (checkpoint watch).
   - 2026-11-29: the owner made the bot, wrote `~/.config/infra/secrets.yml` (mode 600) and set
     `TELEGRAM_TOKEN` and `TELEGRAM_CHAT` as repository secrets; a test message sent with the
-    file's values from the owner's computer arrived. Open: a message from the watchers
-    themselves (the server's after the next run, GitHub's only when a site fails).
+    file's values from the owner's computer arrived. The server's watcher, tried on the real
+    server the same day: a transient unit failed on purpose (`systemd-run --unit=
+    infra-watch-test /bin/false`) was told once, its `reset-failed` once; both arrived. Open:
+    a real message from the outside watcher, which has nothing to check until golive-3 puts
+    tshia.ng into `sites.yml`.
   - Files: `.github/workflows/watch.yml`, `scripts/site_check.py`, `tests/test_site_check.py`
   - Size: M · Depends on: watch-1, web-4 · Needs from the owner: the bot's token and the chat id
 
 ### Checkpoint: watch
 - [ ] Success criterion 7 holds on the test machine
-- [ ] A real Telegram message has arrived
+- [x] A real Telegram message has arrived (2026-11-29, from the server's watcher)
 - [ ] Review with the owner
 
 ## Phase 8: golive
