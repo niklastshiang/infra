@@ -385,7 +385,7 @@ files, M three to five.
   - Files: `inventory/hosts.yml`, `docs/adr/0001-hosting-provider.md`
   - Size: S · Depends on: golive-1 · Needs from the owner: the provider, the server, the run
 
-- [ ] **golive-3: tshia.ng online**
+- [x] **golive-3: tshia.ng online** (2026-11-29)
   - Acceptance: The website's deploy job uploads the site, DNS points to the server, the
     certificates are real, `site_check.py` passes for https://tshia.ng, and Mozilla Observatory
     and securityheaders.com show A+.
@@ -402,8 +402,13 @@ files, M three to five.
     A+, score 130, only `strict-transport-security` failing (`max-age=300`).
     securityheaders.com: A, the one warning HSTS' `max-age`. So the owner confirmed every
     subdomain and moved tshia.ng to `hsts: full` now, not in golive-5; the registrar's CNAME
-    `mail.tshia.ng`, not needed by mailbox.org, was deleted first. Open: a green run with it,
-    and both checks again.
+    `mail.tshia.ng`, not needed by mailbox.org, was deleted first.
+  - Done (2026-11-29): the run with `hsts: full` green (`changed=2`, the Caddyfile and its
+    reload), the one before it `changed=0`; `site_check.py` passes for https://tshia.ng, Lynis
+    87. HSTS `max-age=63072000; includeSubDomains; preload` on the domain and on `www`'s 301.
+    Observatory: A+, score 140, no failing test (`scripts/observatory.py`). securityheaders.com:
+    A+ (the owner). The domain is not submitted to the HSTS preload list; that is the owner's
+    to decide, and hard to undo.
 
 - [ ] **golive-4: The rebuild, proven once**
   - Acceptance: A second fresh test machine (owner, 2026-11-26: a rented server is not
