@@ -13,7 +13,7 @@
   <img src="docs/badges/facts-ansible.svg" alt="Ansible core 2.22" />
   <img src="docs/badges/facts-coverage.svg" alt="coverage" />
   <img src="docs/badges/facts-cis.svg" alt="CIS Level 2: 0 failing" />
-  <img src="docs/badges/facts-lynis.svg" alt="Lynis hardening index 83" />
+  <img src="docs/badges/facts-lynis.svg" alt="Lynis hardening index 87" />
   <img src="docs/badges/facts-ssh-audit.svg" alt="ssh-audit: clean" />
 </p>
 
@@ -48,6 +48,11 @@ turns a fresh Rocky Linux 10.3 VPS into that server, and brings an existing one 
 sets up Caddy 2.11.9 with TLS, the security headers and the redirects, hardens the system, and
 turns on nightly automatic updates. It is written with Ansible (ansible-core 2.22.0).
 
+**tshia.ng is online on it** (since 2026-11-29), with real Let's Encrypt certificates and HSTS
+for the domain and every subdomain. Two watchers, one on the server and one on GitHub, message the
+owner on Telegram when something breaks and when it is fixed again. A site can also publish an
+MTA-STS policy for its mail; tshia.ng's is in testing mode.
+
 Sites are entries in [`inventory/group_vars/webservers/sites.yml`](inventory/group_vars/webservers/sites.yml).
 Each site uploads with rsync through its own write-only account, so one site's key cannot touch
 another's files.
@@ -69,14 +74,19 @@ described ([ADR 0006](docs/adr/0006-security-baseline.md)):
 | What | Result |
 |---|---|
 | CIS Red Hat Enterprise Linux 10 Benchmark, Level 2 Server (OpenSCAP) | No failing rule outside 7 written exceptions, see [`hardening/exceptions.yml`](hardening/exceptions.yml) |
-| Lynis 3.1.7 | Hardening index 83, no warning |
+| Lynis 3.1.7 | Hardening index 87, no warning |
 | ssh-audit | No failure, no warning |
 | SELinux | Enforcing |
 | Firewall | Default drop; only SSH, HTTP, HTTPS and HTTP/3 are open |
 | SSH | Keys only; post-quantum key exchange only |
 | Updates | Nightly, automatic |
+| Mozilla Observatory, tshia.ng | A+, score 140, no failing test (`scripts/observatory.py`) |
+| securityheaders.com, tshia.ng | A+ |
+| HSTS | `max-age=63072000; includeSubDomains; preload` (not on the preload list) |
+| Journal | Kept for 14 days |
 
-Still open: Mozilla Observatory and securityheaders.com at A+ (task `golive-3`).
+Results of the real server, 2026-11-29. The audit (CIS, Lynis, ssh-audit and a check of every
+site) is the last part of the command and fails the run when one of them fails.
 
 ---
 
@@ -89,11 +99,10 @@ machine gets the command **twice**:
 1. The first run builds the server from nothing.
 2. The second run must change **nothing**. If it does, the playbook is not idempotent and the test
    fails.
-3. Then 95 checks ([`tests/vm/verify.sh`](tests/vm/verify.sh)) look at the result: the sites, the
-   headers, the firewall, SSH, SELinux, the updates.
+3. Then the checks of [`tests/vm/verify.sh`](tests/vm/verify.sh) look at the result: the sites, the
+   headers, the firewall, SSH, SELinux, the updates, the watchers.
 
-It runs in CI on every push (about 16 minutes) and on the owner's computer with
-`scripts/vm.sh run`.
+It runs in CI on every push and on the owner's computer with `scripts/vm.sh run`.
 
 <details>
 <summary><b>Where what is</b></summary>
@@ -105,7 +114,7 @@ infra/
 ├── inventory/        # hosts.yml, group_vars/webservers/{base,sites}.yml
 ├── hardening/        # the 7 written exceptions to the CIS benchmark
 ├── tests/            # pytest for the scripts; tests/vm/ is the test machine
-├── scripts/          # check.sh, vm.sh, floor_guard.py, badges.py, ai_usage.py, ...
+├── scripts/          # check.sh, vm.sh, site_check.py, notify.py, observatory.py, ...
 ├── docs/adr/         # decision records
 ├── SPEC.md           # what it has to do
 ├── CONSTRAINTS.md    # the quality bar
@@ -118,11 +127,13 @@ infra/
 
 ## `> STATUS`
 
-**2026-11-28. No release yet.** The first real server is set up and its audit is green
-(task `golive-2`). What is next, in order:
+**2026-11-29. No release yet.** The first real server is set up, its audit is green, and tshia.ng
+is online with A+ at Mozilla Observatory and securityheaders.com (tasks `golive-2`, `golive-3`).
+What is next, in order:
 
-- [x] **The watchers**: on the server (`watch-2`) and from outside (`watch-3`); they tell on Telegram once the bot's token is set
-- [ ] **tshia.ng online** (`golive-3`), including the A+ header grades
+- [x] **The watchers**: on the server (`watch-2`) and from outside (`watch-3`), telling on Telegram
+- [x] **tshia.ng online** (`golive-3`), including the A+ header grades
+- [ ] **MTA-STS to `enforce`** for tshia.ng, after one or two weeks without a TLS report of a failure (`web-6`)
 - [ ] **The rebuild, proven**: a second fresh machine, the same command, the same green audit, nothing taken from the first server (`golive-4`)
 - [ ] **Release 1** (`golive-5`)
 
@@ -148,7 +159,8 @@ scripts/check.sh task
 scripts/check.sh full
 ```
 
-The test machine needs podman and `/dev/kvm`: `scripts/vm.sh run`.
+The test machine needs podman and `/dev/kvm`: `scripts/vm.sh run`. Renting a server, DNS, the
+secrets, the first run and a rebuild are in the [runbook](docs/runbook.md).
 
 To adapt it for your own server, change `inventory/hosts.yml` and
 `inventory/group_vars/webservers/{base,sites}.yml`. Read [`SPEC.md`](SPEC.md) first; it says what
@@ -178,7 +190,7 @@ every decision: the ADRs, the exceptions to the CIS benchmark, which provider.
 - **A floor guard checks every diff.** It triggers when checks are silenced, tests are skipped or
   limits are lowered. Such a commit is blocked, see [`CONSTRAINTS.md`](CONSTRAINTS.md).
 - **The machine test.** Nothing counts as working until a fresh machine has run the command twice
-  and passed the 95 checks.
+  and passed the checks of `tests/vm/verify.sh`.
 
 </details>
 
