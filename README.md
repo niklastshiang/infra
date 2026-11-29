@@ -12,7 +12,7 @@
   <img src="docs/badges/facts-rocky.svg" alt="Rocky Linux 10.3" />
   <img src="docs/badges/facts-ansible.svg" alt="Ansible core 2.22" />
   <img src="docs/badges/facts-coverage.svg" alt="coverage" />
-  <img src="docs/badges/facts-cis.svg" alt="CIS Level 2: 0 failing" />
+  <img src="docs/badges/facts-cis.svg" alt="CIS Level 2: passed (with 7 written exceptions)" />
   <img src="docs/badges/facts-lynis.svg" alt="Lynis hardening index 87" />
   <img src="docs/badges/facts-ssh-audit.svg" alt="ssh-audit: clean" />
 </p>

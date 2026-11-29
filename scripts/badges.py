@@ -73,7 +73,7 @@ def rows(f: dict[str, str]) -> dict[str, list[tuple[str, str, str]]]:
             ("rocky", "Rocky Linux", "10.3"),
             ("ansible", "Ansible", "core 2.22"),
             ("coverage", "coverage", f"{f['coverage']}%"),
-            ("cis", "CIS Level 2", "0 failing"),
+            ("cis", "CIS Level 2", "passed"),
             ("lynis", "Lynis", "87"),
             ("ssh-audit", "ssh-audit", "clean"),
         ],
