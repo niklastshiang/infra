@@ -22,7 +22,8 @@
         {"path": "/", "page": "/404.html"}
       ],
       "immutable": ["/css/site.min.*.css", "*_hu_*"],
-      "short_cache": ["/fonts/*"]
+      "short_cache": ["/fonts/*"],
+      "mta_sts": {"mode": "testing", "mx": ["*.mail.test", "mx.other.test"], "max_age": 86400}
     },
     {
       "domain": "other.test",

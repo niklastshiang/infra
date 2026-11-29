@@ -145,7 +145,8 @@ files, M three to five.
     this change restarts it once on an existing server (the file is new). Runbook step 6 names
     no restart by hand.
 
-- [ ] **web-6: MTA-STS for a site's mail** (the owner, 2026-11-29)
+- [x] **web-6: MTA-STS for a site's mail** (the owner, 2026-11-29; the real server still needs
+  the owner's DNS records and a run)
   - Acceptance: a site's optional `mta_sts` entry (mode, mx, max_age) makes Caddy serve
     `https://mta-sts.<domain>/.well-known/mta-sts.txt` as `text/plain` with the site's default
     headers, and 404 for any other path. tshia.ng starts with `mode: testing`, `mx:
@@ -158,6 +159,12 @@ files, M three to five.
   - Files: `SPEC.md`, `roles/web/`, `roles/audit/`, `scripts/site_check.py`, `tests/`,
     `docs/runbook.md`
   - Size: M · Depends on: golive-3 · Needs from the owner: the DNS records
+  - Done (2026-11-29): SPEC.md, the role (an assert on the entry, the policy as a file with
+    CRLF under `/srv/www/mta-sts.<domain>/.well-known/`, a Caddy block that serves only that
+    path and answers 404 elsewhere), the audit and `site_check.py` (exact body, content type,
+    headers, 404), the machine test (`site.test` has an entry) and tshia.ng's entry
+    (`testing`, `*.mailbox.org`, 86400) are in. Not done on the real server: the owner sets
+    the DNS records of the runbook ("MTA-STS") first, then runs the command; later `enforce`.
 
 ## Phase 4: deploy
 

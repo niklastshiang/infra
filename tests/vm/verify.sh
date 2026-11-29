@@ -113,6 +113,11 @@ status_of() { # status_of <path on site.test>
 }
 must "an uploaded symlink does not lead out of the site's folder" test "$(status_of /leak/leak.txt)" = 404
 must "an uploaded dotfile is not served" test "$(status_of /.env)" = 404
+# MTA-STS (web-6): the policy's lines end with CRLF, byte for byte, and another path is 404
+policy="$(curl --silent --cacert "$run/root.crt" --resolve "mta-sts.site.test:$(port 443):127.0.0.1" \
+  "https://mta-sts.site.test:$(port 443)/.well-known/mta-sts.txt" | od -An -c | tr -d ' \n')"
+must "the MTA-STS policy ends its lines with CRLF" test "$policy" = 'version:STSv1\r\nmode:testing\r\nmx:*.mail.test\r\nmx:mx.other.test\r\nmax_age:86400\r\n'
+must "the MTA-STS host answers 404 for another path" test "$(curl --silent --cacert "$run/root.crt" --resolve "mta-sts.site.test:$(port 443):127.0.0.1" --output /dev/null --write-out '%{http_code}' "https://mta-sts.site.test:$(port 443)/")" = 404
 must "/.well-known/ is still served" test "$(status_of /.well-known/security.txt)" = 200
 
 # hardening: CIS Level 2 Server

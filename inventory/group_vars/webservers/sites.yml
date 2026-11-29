@@ -24,3 +24,10 @@ sites:
     # without scripts. The tab prank (SPEC.md, "web") adds script-src 'self' here when it ships.
     immutable: ["/css/site.min.*.css", "*_hu_*"]
     short_cache: ["/fonts/*"]
+    # Mail is at mailbox.org (MX mxext1 to mxext4); this server only serves the policy
+    # (SPEC.md, "web"). Testing until one or two weeks pass without a TLS report of a failure
+    # (docs/runbook.md, "MTA-STS"); then `enforce` and a new id in the DNS record.
+    mta_sts:
+      mode: testing
+      mx: ["*.mailbox.org"]
+      max_age: 86400

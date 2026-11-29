@@ -34,6 +34,10 @@ web_tls_curves:
   - secp256r1
   - secp384r1
 
+# What an `mx` entry of a site's mta_sts may be: a host name, or `*.` and a host name
+# (RFC 8461, section 4.1, read on 2026-11-29).
+web_mta_sts_mx_pattern: '^(\*\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]*[a-z0-9])?$'
+
 # HSTS in two stages (SPEC.md): a site says `hsts: full` once every subdomain serves HTTPS.
 web_hsts:
   trial: max-age=300

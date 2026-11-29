@@ -1,0 +1,6 @@
+version: STSv1
+mode: {{ item.mta_sts.mode }}
+{% for mx in item.mta_sts.mx %}
+mx: {{ mx }}
+{% endfor %}
+max_age: {{ item.mta_sts.max_age }}

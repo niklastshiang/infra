@@ -172,13 +172,38 @@ it only when each one serves HTTPS.
    run:** Caddy gets the site's certificate only through DNS, also from the staging service.
    Without one it ends every TLS handshake with an "internal error", and the audit ends the
    run red with "TLS 1.2 is refused" (found on 2026-11-29 with tshia.ng).
-4. Run `uv run ansible-playbook site.yml`. It creates the site's account and folder, and the
+4. A site with mail needs the records of "MTA-STS" below in DNS as well, **before** the run.
+5. Run `uv run ansible-playbook site.yml`. It creates the site's account and folder, and the
    audit checks the site (until the first upload only TLS, headers, redirects and the 404).
    Adding a site made the CIS scan find failing rules once, so that run applied them and
    **restarted the server** (seen on 2026-11-29, tshia.ng). Run the command a second time;
    it has to report `changed=0`.
-5. Give the private half to the site's repository (step 8) and delete the local copy when it
+6. Give the private half to the site's repository (step 8) and delete the local copy when it
    is stored there. The upload needs no DNS: it can go to the server's address before.
+
+### MTA-STS
+
+A site's `mta_sts` entry (SPEC.md, "web") makes this server publish the policy at
+`https://mta-sts.<domain>/.well-known/mta-sts.txt`; the mail itself stays with the mail
+provider. Set these records **before the run**: Caddy needs the DNS name `mta-sts.<domain>` to
+get its certificate, and without it the audit ends red.
+
+| Name | Type | Value |
+|---|---|---|
+| `mta-sts.example.org` | A and AAAA, or CNAME to `example.org` | the server's address |
+| `_mta-sts.example.org` | TXT | `v=STSv1; id=20261129T1200` |
+| `_smtp._tls.example.org` | TXT | `v=TLSRPTv1; rua=mailto:postmaster@example.org` |
+
+The `id` is 1 to 32 letters or digits and has to be **new whenever the policy changes**:
+senders fetch the policy again only when it differs (RFC 8461, section 3.1). The second record
+asks senders to mail reports of TLS failures to the address (RFC 8460); the address must exist.
+Check with `dig +short TXT _mta-sts.example.org`, then
+`curl -i https://mta-sts.example.org/.well-known/mta-sts.txt` after the run.
+
+From `testing` to `enforce`, after one or two weeks without a report of a TLS failure:
+change `mode` in the site's `mta_sts` entry to `enforce`, run the command, check the policy
+with `curl`, and only then put a new `id` into the TXT record, so that senders
+fetch the new mode.
 
 ## 8. The deploy secrets of a site's repository
 

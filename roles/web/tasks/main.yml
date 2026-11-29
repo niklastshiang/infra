@@ -49,6 +49,52 @@
     # creates takes its parent's label, and Caddy (httpd_t) could not read the sites.
     setype: httpd_sys_content_t
 
+# An entry is checked before anything is written: a wrong policy would reach other mail
+# servers (RFC 8461, sections 3.2 and 4.1; SPEC.md, "web").
+- name: Every MTA-STS entry is valid
+  ansible.builtin.assert:
+    that:
+      - item.mta_sts.mode in ['enforce', 'testing', 'none']
+      - item.mta_sts.mx is sequence
+      - item.mta_sts.mx is not string
+      - item.mta_sts.mx | length > 0
+      - item.mta_sts.mx | map('regex_search', web_mta_sts_mx_pattern) | select('none') | list | length == 0
+      - item.mta_sts.max_age is integer
+      - item.mta_sts.max_age >= 0
+      - item.mta_sts.max_age <= 31557600
+    quiet: true
+    fail_msg: "{{ item.domain }}: mta_sts needs a mode (enforce, testing, none), a list mx of host names (or *.host) and a max_age of 0 to 31557600"
+  loop: "{{ sites | selectattr('mta_sts', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.domain }}"
+
+# The policy is a file Caddy serves: a change needs no reload. Lines end with CRLF
+# (RFC 8461, section 3.2), also the last one.
+- name: The folder of a site's MTA-STS policy exists
+  ansible.builtin.file:
+    path: "{{ web_root }}/mta-sts.{{ item.domain }}/.well-known"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+    setype: httpd_sys_content_t
+  loop: "{{ sites | selectattr('mta_sts', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.domain }}"
+
+- name: A site's MTA-STS policy is written
+  ansible.builtin.template:
+    src: mta-sts.txt.j2
+    dest: "{{ web_root }}/mta-sts.{{ item.domain }}/.well-known/mta-sts.txt"
+    owner: root
+    group: root
+    mode: "0644"
+    setype: httpd_sys_content_t
+    newline_sequence: "\r\n"
+  loop: "{{ sites | selectattr('mta_sts', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.domain }}"
+
 - name: Caddy's configuration lists every site
   ansible.builtin.template:
     src: Caddyfile.j2

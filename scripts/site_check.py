@@ -11,7 +11,8 @@ nothing the server's configuration says about itself.
 
 The file: {"sites": [{"domain": "…", "aliases": ["…"], "headers": {"name": "value"},
 "redirects": [{"from": "/a", "to": "/b/"}], "error_pages": [{"path": "/", "page": "/404.html"}],
-"immutable": ["/css/*.css"], "short_cache": ["/fonts/*"], "empty": false}]}. Everything but
+"immutable": ["/css/*.css"], "short_cache": ["/fonts/*"], "empty": false,
+"mta_sts": {"mode": "testing", "mx": ["*.mail.test"], "max_age": 86400}}]}. Everything but
 "domain" may be left out. "empty" says that nobody has uploaded the site yet: its start page
 must then answer 404, and its pages, compression and caching are not checked. TLS, the
 headers and every redirect are.
@@ -254,6 +255,47 @@ def check_pages(report: Report, where: Where, site: dict) -> None:
     check_redirects(report, where, site)
 
 
+def mta_sts_policy(entry: dict) -> bytes:
+    """The policy file for an `mta_sts` entry, written down here once more on purpose: RFC 8461
+    (https://www.rfc-editor.org/rfc/rfc8461, section 3.2, read on 2026-11-29), CRLF-separated
+    key/value pairs, version first, one mx line per host, every line ended by CRLF."""
+    lines = ["version: STSv1", f"mode: {entry['mode']}"]
+    lines += [f"mx: {host}" for host in entry["mx"]]
+    lines.append(f"max_age: {entry['max_age']}")
+    return "".join(f"{line}\r\n" for line in lines).encode()
+
+
+def check_mta_sts(report: Report, where: Where, site: dict) -> None:
+    """The policy on mta-sts.<domain>: 200 with no redirect, text/plain, the exact body and the
+    site's headers; every other path 404 (SPEC.md, "web")."""
+    name = f"mta-sts.{site['domain']}"
+    expected = site.get("headers", {})
+    path = "/.well-known/mta-sts.txt"
+    here = f"https://{name}{path}"
+    answer = fetch(where, "https", name, path)
+    report.expect(answer.status == 200, here, f"status {answer.status}, expected 200")
+    report.expect("location" not in answer.headers, here, "redirects")
+    kind = answer.headers.get("content-type", "").lower().replace(" ", "")
+    report.expect(
+        kind.split(";")[0] == "text/plain" and kind.split(";")[1:] in ([], ["charset=utf-8"]),
+        here,
+        f"Content-Type is {answer.headers.get('content-type')!r}, expected text/plain",
+    )
+    wanted = mta_sts_policy(site["mta_sts"])
+    report.expect(
+        answer.body == wanted, here, f"the policy is {answer.body!r}, expected {wanted!r}"
+    )
+    check_headers(report, here, answer, expected)
+    for other in ("/", "/.well-known/", "/.well-known/mta-sts.txt/x", MISSING):
+        missing = fetch(where, "https", name, other)
+        report.expect(
+            missing.status == 404,
+            f"https://{name}{other}",
+            f"status {missing.status}, expected 404",
+        )
+        check_headers(report, f"https://{name}{other}", missing, expected)
+
+
 def handshake(
     where: Where, name: str, version: ssl.TLSVersion, ciphers: str | None = None
 ) -> tuple[str, str, dict] | None:
@@ -313,6 +355,8 @@ def check_site(where: Where, site: dict, min_days: int) -> list[str]:
     try:
         check_tls(report, where, site, min_days)
         check_pages(report, where, site)
+        if site.get("mta_sts"):
+            check_mta_sts(report, where, site)
     except (OSError, http.client.HTTPException) as error:
         report.problems.append(f"https://{site['domain']}: does not answer ({error})")
     return report.problems

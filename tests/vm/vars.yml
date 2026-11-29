@@ -30,6 +30,10 @@ sites:
       - { path: /, page: /404.html }
     immutable: ["/css/site.min.*.css", "*_hu_*"]
     short_cache: ["/fonts/*"]
+    mta_sts:
+      mode: testing
+      mx: ["*.mail.test", "mx.other.test"]
+      max_age: 86400
   - domain: other.test
     # The second site has an alias too: each alias must carry its own site's headers.
     aliases: [www.other.test]

@@ -28,6 +28,8 @@ HEADERS = {
     "Content-Security-Policy": CSP,
     "X-Content-Type-Options": "nosniff",
 }
+POLICY_HOST = "mta-sts.site.test"
+POLICY = b"version: STSv1\r\nmode: testing\r\nmx: *.mail.test\r\nmax_age: 86400\r\n"
 FULL_HSTS = "max-age=63072000; includeSubDomains; preload"
 SITE = {
     "domain": NAME,
@@ -69,12 +71,29 @@ def handler_for(faults: set[str], plain: bool):
             self.end_headers()
             self.wfile.write(body)
 
+        def policy(self, path):
+            if path == "/.well-known/mta-sts.txt":
+                if "policy-redirect" in faults:
+                    return self.answer(301, Location=f"https://{NAME}/")
+                body = POLICY
+                if "policy-lf" in faults:
+                    body = POLICY.replace(b"\r\n", b"\n")
+                if "policy-mx" in faults:
+                    body = POLICY.replace(b"*.mail.test", b"*.other.test")
+                kind = "text/html" if "policy-type" in faults else "text/plain; charset=utf-8"
+                return self.answer(200, body, **{"Content-Type": kind})
+            if "policy-everywhere" in faults:
+                return self.answer(200, POLICY)
+            return self.answer(404)
+
         def do_GET(self):  # the name http.server asks for
             host = self.headers.get("Host", "")
             path = self.path
             if plain:
                 status = 308 if "http-308" in faults else 301
                 return self.answer(status, Location=f"https://{host}{path}")
+            if host == POLICY_HOST and not plain:
+                return self.policy(path)
             if host == ALIAS:
                 target = (
                     "https://elsewhere.test/"
@@ -131,7 +150,7 @@ def certificate(tmp_path_factory):
     subprocess.run(
         ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30",
          "-keyout", str(key), "-out", str(cert), "-subj", f"/CN={NAME}",
-         "-addext", f"subjectAltName=DNS:{NAME},DNS:{ALIAS}"],
+         "-addext", f"subjectAltName=DNS:{NAME},DNS:{ALIAS},DNS:{POLICY_HOST}"],
         check=True, capture_output=True,
     )  # fmt: skip
     return key, cert
@@ -357,3 +376,39 @@ def test_the_command_says_what_it_did_not_check(serve, tmp_path, monkeypatch, ca
     path.write_text(json.dumps({"sites": [EMPTY]}))
     assert run_main(monkeypatch, *arguments(serve("empty"), path)) == 0
     assert "nothing uploaded yet" in capsys.readouterr().out
+
+
+MTA_SITE = {**SITE, "mta_sts": {"mode": "testing", "mx": ["*.mail.test"], "max_age": 86400}}
+
+
+def test_a_site_with_a_right_policy_has_no_problem(serve):
+    assert problems(serve(), MTA_SITE) == []
+
+
+def test_the_policy_is_built_from_the_entry():
+    entry = {"mode": "enforce", "mx": ["a.test", "*.b.test"], "max_age": 5}
+    assert site_check.mta_sts_policy(entry) == (
+        b"version: STSv1\r\nmode: enforce\r\nmx: a.test\r\nmx: *.b.test\r\nmax_age: 5\r\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("fault", "says"),
+    [
+        ("policy-redirect", "mta-sts.txt: status 301, expected 200"),
+        ("policy-redirect", "mta-sts.txt: redirects"),
+        ("policy-type", "mta-sts.txt: Content-Type is 'text/html'"),
+        ("policy-lf", "mta-sts.txt: the policy is"),
+        ("policy-mx", "mta-sts.txt: the policy is"),
+        ("policy-everywhere", "https://mta-sts.site.test/: status 200, expected 404"),
+        ("header-missing", "mta-sts.txt: header X-Content-Type-Options is None"),
+        ("header-missing", "https://mta-sts.site.test/: header X-Content-Type-Options is None"),
+    ],
+)
+def test_each_policy_fault_is_named(serve, fault, says):
+    found = problems(serve(fault), MTA_SITE)
+    assert any(says in problem for problem in found), found
+
+
+def test_a_site_without_an_entry_is_not_asked_for_a_policy(serve):
+    assert not any("mta-sts" in p for p in problems(serve("policy-everywhere")))

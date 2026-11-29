@@ -118,6 +118,10 @@ sites:
     csp: "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     immutable: ["/css/site.min.*.css", "*_hu_*"]   # a year, immutable
     short_cache: ["/fonts/*"]                       # a few days
+    mta_sts:                         # optional: serve the site's MTA-STS policy (below)
+      mode: testing                  # enforce, testing or none
+      mx: ["*.mailbox.org"]          # the hosts that may receive the site's mail
+      max_age: 86400                 # seconds, 0 to 31557600
 ```
 
 For every site Caddy does the following.
@@ -154,6 +158,35 @@ For every site Caddy does the following.
 - **No dotfiles:** a path with a part that starts with a dot (`.env`, `.git/`) answers 404,
   whatever was uploaded; `/.well-known/` is served (security review, 2026-11-28).
 - Each alias carries the headers of its own site.
+- **MTA-STS** (web-6; the owner, 2026-11-29): a site with an `mta_sts` entry publishes the
+  policy that tells other mail servers to deliver its mail only over verified TLS. The mail
+  itself is hosted elsewhere (tshia.ng: mailbox.org); this server only serves the policy.
+  Caddy answers `https://mta-sts.<domain>/.well-known/mta-sts.txt` with status 200 and no
+  redirect, `Content-Type: text/plain; charset=utf-8`, the site's default security headers and
+  exactly this body, lines ended by CRLF, the last one too: `version: STSv1`, `mode: <mode>`,
+  one `mx: <pattern>` line per entry of `mx`, `max_age: <max_age>`. Every other path on that
+  host answers 404 with the same headers. HTTP on that host answers a 301 to HTTPS like the
+  others, and the certificate for `mta-sts.<domain>` comes like the others (the DNS name has
+  to exist before the run, runbook step 7). The role refuses a `mode` other than the three, an
+  empty `mx`, an `mx` entry that is not a host name or `*.` and a host name, and a `max_age`
+  outside 0 to 31557600. The role writes the policy to
+  `/srv/www/mta-sts.<domain>/.well-known/mta-sts.txt`, and the audit expects the same text
+  (`roles/audit` and `scripts/site_check.py` build it on their own). The owner's DNS records
+  (`_mta-sts` TXT with a new `id` for every changed policy, `_smtp._tls` TXT for TLS reports)
+  are in the runbook. tshia.ng starts with `testing` and moves to `enforce` after one or two
+  weeks without a TLS report of a failure.
+  Facts the above rests on, read on 2026-11-29: RFC 8461 (MTA-STS,
+  https://www.rfc-editor.org/rfc/rfc8461) section 3.1: the TXT record `_mta-sts.<domain>`
+  holds `v=STSv1; id=<1 to 32 letters or digits>`; section 3.2: the policy is fetched from
+  `https://mta-sts.<domain>/.well-known/mta-sts.txt`, senders should check the media type
+  `text/plain`, the body is CRLF-separated `key: value` pairs `version` (only `STSv1`), `mode`
+  (`enforce`, `testing`, `none`), `mx` (one per line, a host name or `*.` and a domain name;
+  section 4.1: the wildcard matches exactly the left-most label, so `*.mailbox.org` matches
+  `mxext1.mailbox.org` and not `mailbox.org`) and `max_age` (seconds, at most 31557600);
+  section 3.3: the certificate must be valid for the `mta-sts` host and chain to a trusted
+  root, only status 200 counts, and 3xx redirects must not be followed. RFC 8460 (TLS-RPT,
+  https://www.rfc-editor.org/rfc/rfc8460): the TXT record `_smtp._tls.<domain>` holds
+  `v=TLSRPTv1; rua=mailto:<address>`.
 - **`/.well-known/security.txt`** is served as `text/plain; charset=utf-8`.
 - **Logs:** Caddy writes no access log (decided by the owner on 2026-11-26). Errors go to the
   journal. The server therefore stores no visitor's IP address, and nobody can look up later
@@ -236,7 +269,7 @@ The last part of the command. Each check ends the run red when it fails.
 | CIS scan (OpenSCAP) | the server | no rule fails outside `hardening/exceptions.yml` |
 | ssh-audit | the control computer | no failure and no warning |
 | Lynis | the server | no warning; the hardening index is recorded and must not fall |
-| HTTP and TLS check (`scripts/site_check.py`) | the control computer | for every site: the headers exactly as specified on a page, a 404 and a redirect; no script allowed beyond the site's own files (no inline script, no `eval`, no other host); every redirect of the list; the 404 pages; TLS 1.0 and 1.1 refused, 1.2 and 1.3 accepted; HTTP answers 301; compression; cache headers; no `Server` header |
+| HTTP and TLS check (`scripts/site_check.py`) | the control computer | for every site: the headers exactly as specified on a page, a 404 and a redirect; no script allowed beyond the site's own files (no inline script, no `eval`, no other host); every redirect of the list; the 404 pages; for a site with `mta_sts`, the policy on `mta-sts.<domain>` (status 200, `text/plain`, the exact body, the headers) and a 404 for another path there; TLS 1.0 and 1.1 refused, 1.2 and 1.3 accepted; HTTP answers 301; compression; cache headers; no `Server` header |
 
 - The checks from outside ask the server at its own address, not at what DNS says, so a
   server is measured before a domain points to it.

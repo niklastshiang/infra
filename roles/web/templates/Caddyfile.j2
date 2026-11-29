@@ -88,6 +88,26 @@ http:// {
 		import site{{ site_index }}_headers
 	}
 }
+{% if site.mta_sts is defined %}
+
+# MTA-STS policy host of {{ site.domain }} (RFC 8461, section 3.2): the policy file and
+# nothing else, no redirect. The file is written by the role (tasks/main.yml).
+mta-sts.{{ site.domain }} {
+	import tls_profile
+	import site{{ site_index }}_headers
+	root * {{ web_root }}/mta-sts.{{ site.domain }}
+	handle /.well-known/mta-sts.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		file_server
+	}
+	handle {
+		error 404
+	}
+	handle_errors {
+		import site{{ site_index }}_headers
+	}
+}
+{% endif %}
 {% for alias in site.aliases | default([]) %}
 
 {{ alias }} {
