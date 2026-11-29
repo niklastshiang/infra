@@ -1,8 +1,24 @@
 ---
 # The sites the real servers deliver (SPEC.md, "web"). One entry per site; a new site is an
-# entry here plus its DNS records.
-#
-# tshia.ng comes with the module `golive`: its entry needs the public half of the deploy key
-# the owner creates (docs/runbook.md), and the owner still wants to settle where a site's
-# headers are kept.
-sites: []
+# entry here plus its DNS records. A site's headers are kept here, in its entry (the owner,
+# 2026-11-29).
+sites:
+  - domain: tshia.ng
+    aliases: [www.tshia.ng]
+    # The public half of the deploy key (docs/runbook.md, "Adding a site"); not a secret.
+    deploy_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID0zucpMoLfbVB4+HuroysoGoXAH9rWG39/L7U0L/v7+ deploy-tshia.ng"
+    # hsts: trial until the owner has confirmed that every subdomain serves HTTPS (golive-5).
+    redirects:
+      - { from: /now, to: /jetzt/ }
+      - { from: /tools, to: /werkzeuge/ }
+      - { from: /book, to: /projekte/ }
+      - { from: /rss.xml, to: /blog/index.xml }
+      - { from: /atom.xml, to: /blog/index.xml }
+      - { from: /de, to: / }
+    error_pages:
+      - { path: /en/, page: /en/404.html }
+      - { path: /, page: /404.html }
+    # No csp of its own: the default is the policy of the site's docs/security-headers.md,
+    # without scripts. The tab prank (SPEC.md, "web") adds script-src 'self' here when it ships.
+    immutable: ["/css/site.min.*.css", "*_hu_*"]
+    short_cache: ["/fonts/*"]
