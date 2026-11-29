@@ -24,7 +24,7 @@ relevanten Sicherheitsstandards zu nutzen."
 
 ## Consequences
 
-- Every commit is written as if it were public: no secrets, no addresses or names that must stay
+- Every commit is written as if it were public (it is, since 2026-11-29): no secrets, no addresses or names that must stay
   private. Secrets never live in the repository.
 - The licence is decided on Day 1 ([ADR 0005](0005-licence.md)), so going public changes no file.
 - Before the repository goes public, the whole history is scanned for secrets (principle

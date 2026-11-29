@@ -462,6 +462,12 @@ files, M three to five.
   - Verify: `scripts/check.sh full`, `gh run list --branch main --limit 1`.
   - Files: `README.md`, `pyproject.toml`, `uv.lock`, `docs/lessons.md`
   - Size: M · Depends on: golive-4
+  - Already done (2026-11-29): HSTS `full` (golive-3). The repository is public since
+    2026-11-29, before the release (the owner): gitleaks over the whole history of every branch
+    found nothing, twice; the owner let the server's addresses, the admin's name and his own
+    name be public, and the history was rewritten so that every commit carries his GitHub
+    noreply address; description and topics are set. Left for the release: the README's
+    origin section with every device's usage, CI green, the tag `1`.
 
 ### Checkpoint: complete
 - [ ] All ten success criteria of the spec hold
