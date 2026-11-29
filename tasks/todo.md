@@ -87,6 +87,8 @@ files, M three to five.
     `MaxRetentionSec=14day`; second run changed=0; CIS without a failing rule.
   - Files: `roles/base/`, `SPEC.md`, `tests/vm/verify.sh`
   - Size: XS · Depends on: base-1
+  - On the real server (2026-11-29): the owner's run changed 2 things, the drop-in and the
+    journal's restart; the privacy statement of tshia.ng names the 14 days since then.
 
 ### Checkpoint: base
 - [x] A fresh machine ends with an admin, closed root login, firewall and updates; the second
@@ -154,8 +156,8 @@ files, M three to five.
     this change restarts it once on an existing server (the file is new). Runbook step 6 names
     no restart by hand.
 
-- [x] **web-6: MTA-STS for a site's mail** (the owner, 2026-11-29; the real server still needs
-  the owner's DNS records and a run)
+- [x] **web-6: MTA-STS for a site's mail** (the owner, 2026-11-29; on the real server the same
+  day: the owner's DNS records, a run, the policy served in testing mode; `enforce` is open)
   - Acceptance: a site's optional `mta_sts` entry (mode, mx, max_age) makes Caddy serve
     `https://mta-sts.<domain>/.well-known/mta-sts.txt` as `text/plain` with the site's default
     headers, and 404 for any other path. tshia.ng starts with `mode: testing`, `mx:
@@ -430,6 +432,17 @@ files, M three to five.
     Observatory: A+, score 140, no failing test (`scripts/observatory.py`). securityheaders.com:
     A+ (the owner). The domain is not submitted to the HSTS preload list; that is the owner's
     to decide, and hard to undo.
+
+- [ ] **golive-6: Stickler's site on this server** (the owner, 2026-11-29)
+  - Acceptance: `stickler.tshia.ng` is an entry in `sites.yml` with its own deploy key; the
+    Stickler repository's own deploy job uploads the built site (only the files, no git on the
+    server); the site is uploaded to the server's address while GitHub Pages still serves it;
+    then the CNAME `stickler` points to `tshia.ng`, a run gets the certificate, the audit is
+    green, and GitHub Pages is switched off.
+  - Verify: `site_check.py` for https://stickler.tshia.ng; the old Pages URL no longer serves.
+  - Files: `inventory/group_vars/webservers/sites.yml`, `docs/runbook.md`
+  - Size: S · Depends on: golive-3 · Needs from the owner: the DNS change, the deploy secrets
+    in the Stickler repository, switching Pages off
 
 - [ ] **golive-4: The rebuild, proven once**
   - Acceptance: A second fresh test machine (owner, 2026-11-26: a rented server is not
