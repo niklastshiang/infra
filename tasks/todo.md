@@ -230,6 +230,10 @@ files, M three to five.
     dbxtool), kernel.modules_disabled (it forbids every module until the next boot). Machine
     test: Lynis 87 instead of 83, CIS still without a failing rule, 72 of 72 checks. The
     owner's next run against the server has to reach 87 too.
+  - The owner's run against the server (2026-11-29): `failed=0`, `changed=18` (hardening-5,
+    hardening-6 and watch-2 arriving), Lynis without a warning at index 87, CIS 400 rules
+    pass and none fails, ssh-audit without a failure or warning. Reports in
+    `reports/windcloud/2026-11-29/` (not in git). The second run right after: `changed=0`.
 
 ### Checkpoint: hardening
 - [x] Success criterion 2: no failing rule outside the approved exceptions
@@ -296,6 +300,10 @@ files, M three to five.
     stand-in for Telegram: a site that does not answer told once, its return once, a
     certificate with fewer than 14 days told; 95 of 95 checks. Open: the owner's bot token and
     chat id as repository secrets, and one real message (checkpoint watch).
+  - 2026-11-29: the owner made the bot, wrote `~/.config/infra/secrets.yml` (mode 600) and set
+    `TELEGRAM_TOKEN` and `TELEGRAM_CHAT` as repository secrets; a test message sent with the
+    file's values from the owner's computer arrived. Open: a message from the watchers
+    themselves (the server's after the next run, GitHub's only when a site fails).
   - Files: `.github/workflows/watch.yml`, `scripts/site_check.py`, `tests/test_site_check.py`
   - Size: M · Depends on: watch-1, web-4 · Needs from the owner: the bot's token and the chat id
 
