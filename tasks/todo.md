@@ -444,7 +444,7 @@ files, M three to five.
   - Size: S · Depends on: golive-3 · Needs from the owner: the DNS change, the deploy secrets
     in the Stickler repository, switching Pages off
 
-- [ ] **golive-4: The rebuild, proven once**
+- [x] **golive-4: The rebuild, proven once** (2026-11-29)
   - Acceptance: A second fresh test machine (owner, 2026-11-26: a rented server is not
     needed), the same command, the same green audit, without anything from the first server.
   - Verify: the second run's reports.
@@ -454,8 +454,13 @@ files, M three to five.
     the owner's key and the real admin can log in after the first run; the machine's inventory
     sets `web_tls_internal`. The runbook's "A rebuild on the test machine" says how: the real
     inventory next to the machine's, `--limit golive-4`. Differences from the real server,
-    written there: Caddy's own CA, no host key comparison, empty sites. Open: the owner's two
-    runs and their reports.
+    written there: Caddy's own CA, no host key comparison, empty sites.
+  - Done (2026-11-29): the owner followed the runbook on a fresh machine `golive-4`, with
+    nothing from the first server. First run `failed=0`, `changed=68`; second run `changed=0`.
+    The audit equals the real server's of the same day: CIS 400 rules passed, none failing;
+    Lynis without a warning at index 87; ssh-audit without a failure or warning; tshia.ng
+    answers as specified (nothing uploaded, pages not checked). Reports in
+    `reports/golive-4/2026-11-29/` (not in git). The machine is removed.
 
 - [ ] **golive-5: Release 1**
   - Acceptance: HSTS is `full` if the owner has confirmed every subdomain; the README says how
