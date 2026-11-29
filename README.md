@@ -62,8 +62,7 @@ The server is a Windcloud VPS XS in North Frisia. Windcloud says it runs on loca
 power with solar and biogas, and that its waste heat warms an algae farm. Those are the provider's
 own claims, see [ADR 0001](docs/adr/0001-hosting-provider.md).
 
-It is one person's setup, not a product. The repository is private for now and is meant to become
-public later, to show how it was made.
+It is one person's setup, not a product. It is public to show how it was made.
 
 ---
 
@@ -128,15 +127,16 @@ infra/
 
 ## `> STATUS`
 
-**2026-11-29. No release yet.** The first real server is set up, its audit is green, and tshia.ng
-is online with A+ at Mozilla Observatory and securityheaders.com (tasks `golive-2`, `golive-3`).
-What is next, in order:
+**Release 1, 2026-11-29.** The real server is set up and its audit is green, tshia.ng is online
+with A+ at Mozilla Observatory and securityheaders.com, and the rebuild is proven: a second fresh
+machine, the same command, the same audit, nothing taken from the first server.
 
 - [x] **The watchers**: on the server (`watch-2`) and from outside (`watch-3`), telling on Telegram
 - [x] **tshia.ng online** (`golive-3`), including the A+ header grades
+- [x] **The rebuild, proven** (`golive-4`): CIS, Lynis 87 and ssh-audit as on the real server, the second run `changed=0`
+- [x] **Release 1** (`golive-5`)
 - [ ] **MTA-STS to `enforce`** for tshia.ng, after one or two weeks without a TLS report of a failure (`web-6`)
-- [ ] **The rebuild, proven**: a second fresh machine, the same command, the same green audit, nothing taken from the first server (`golive-4`)
-- [ ] **Release 1** (`golive-5`)
+- [ ] **Stickler's site on this server** (`golive-6`), instead of GitHub Pages
 
 The full plan is in [`tasks/todo.md`](tasks/todo.md).
 
@@ -193,25 +193,33 @@ every decision: the ADRs, the exceptions to the CIS benchmark, which provider.
 - **The machine test.** Nothing counts as working until a fresh machine has run the command twice
   and passed the checks of `tests/vm/verify.sh`.
 
+At release 1: 161 tests with 98% coverage, the machine test green in CI, and one lesson that was
+seen three times and became a rule (see [`docs/lessons.md`](docs/lessons.md)): a new task has to
+use the values the hardening applies later, or the second run changes them back.
+
 </details>
 
 <details>
-<summary><b>What the AI cost</b>: about 18 USD at API prices so far</summary>
+<summary><b>What the AI cost</b>: about 56 USD at API prices up to release 1</summary>
 
 Claude Code logs the tokens of every response; [`scripts/ai_usage.py`](scripts/ai_usage.py) sums
 them and prices them with Anthropic's
-[API prices](https://platform.claude.com/docs/en/about-claude/pricing). The figure is 279
-responses and 43 M tokens, about 3 hours of active work, all on one device, the owner's Linux
-computer. **It is too low:** the logs of the first two days (26 and 27 November 2026) are no
-longer on that computer, so they are missing. On a subscription the real cost differs; this is
-what the same work would cost on the API. Figures of 2026-11-28:
+[API prices](https://platform.claude.com/docs/en/about-claude/pricing). Up to release 1 the figure
+is 950 responses and 160 M tokens, about 11 hours of active work, all on one device, the owner's
+Linux computer (`bluefin`, [`docs/usage/`](docs/usage/)). On a subscription the real cost differs;
+this is what the same work would cost on the API.
+
+**It is not exact either way.** The logs of the first two days (26 and 27 November 2026) are no
+longer on that computer, so they are missing. And the sessions of 29 November also built parts of
+the website ([TSHIA.NG://SITE](https://github.com/niklastshiang/tshia.ng)) in between, which are
+counted here. Figures of 2026-11-29:
 
 | Model | Responses | API cost |
 |---|---:|---:|
-| Claude Opus 5.5 (the work, reviews) | 186 | 11.63 USD |
+| Claude Opus 5.5 (the work, reviews) | 623 | 42.24 USD |
+| Claude Sonnet 5.5 (subagents) | 247 | 8.09 USD |
 | Claude Fable 5.2 | 66 | 5.31 USD |
-| Claude Sonnet 5.5 (subagents) | 21 | 0.99 USD |
-| Claude Haiku 5.5 (subagents) | 6 | 0.01 USD |
+| Claude Haiku 5.5 (subagents) | 14 | 0.03 USD |
 
 </details>
 

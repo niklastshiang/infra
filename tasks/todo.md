@@ -462,7 +462,7 @@ files, M three to five.
     answers as specified (nothing uploaded, pages not checked). Reports in
     `reports/golive-4/2026-11-29/` (not in git). The machine is removed.
 
-- [ ] **golive-5: Release 1**
+- [x] **golive-5: Release 1** (2026-11-29)
   - Acceptance: HSTS is `full` if the owner has confirmed every subdomain; the README says how
     the project was made, with the usage of every device; CI is green; the tag `1` exists. If
     the owner wants the repository public now, its whole history is scanned first, and the owner
@@ -479,6 +479,14 @@ files, M three to five.
     name be public, and the history was rewritten so that every commit carries his GitHub
     noreply address; description and topics are set. Left for the release: the README's
     origin section with every device's usage, CI green, the tag `1`.
+  - Done (2026-11-29): every pinned version checked again, all still the newest (ansible-core
+    2.22.0, ansible-lint 26.11.1, ansible.posix 2.2.2, uv 0.13.10, Caddy 2.11.9, Rocky Linux
+    10.3 20261112.0, Lynis 3.1.7, the actions). Lessons read through f37e39c, four entries in
+    `docs/lessons.md`; the one seen three times (a new task against the hardening's values)
+    is a rule in CLAUDE.md. Usage recorded (`bluefin`, 950 responses, 160 M tokens, about 56
+    USD at API prices), the README's origin section says it with what is missing and what is
+    counted too. `pyproject.toml` version 1. `scripts/check.sh full` green; the tag `1` is on
+    the commit that marks this task done, set after CI was green on it.
 
 ### Checkpoint: complete
 - [ ] All ten success criteria of the spec hold

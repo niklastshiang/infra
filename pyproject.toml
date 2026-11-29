@@ -1,6 +1,6 @@
 [project]
 name = "infra"
-version = "0" # sequential: +1 with every release (principle "Release numbering")
+version = "1" # sequential: +1 with every release (principle "Release numbering")
 description = "Sets up the web server for tshia.ng and its static sites with one command"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
