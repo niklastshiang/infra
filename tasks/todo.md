@@ -128,6 +128,32 @@ files, M three to five.
   - Files: `roles/web/`, `inventory/group_vars/webservers/sites.yml`, `tests/vm/site/`
   - Size: M · Depends on: web-3
 
+- [ ] **web-5: A change of the ACME service restarts Caddy**
+  - Why (2026-11-29, golive-3): with DNS in place Caddy took a certificate from Let's
+    Encrypt's staging service; after `web_acme_ca` was removed, the role's reload kept serving
+    it, and the audit ended red ("unable to get local issuer certificate"). A restart by hand
+    made Caddy take a real certificate at once.
+  - Acceptance: changing `web_acme_ca` (set, changed or removed) restarts Caddy instead of
+    reloading it; a run that changes nothing else does not restart it.
+  - Verify: machine test (a second run changes nothing); the runbook's step "real
+    certificates" names no restart by hand.
+  - Files: `roles/web/`, `docs/runbook.md`
+  - Size: S · Depends on: –
+
+- [ ] **web-6: MTA-STS for a site's mail** (the owner, 2026-11-29)
+  - Acceptance: a site's optional `mta_sts` entry (mode, mx, max_age) makes Caddy serve
+    `https://mta-sts.<domain>/.well-known/mta-sts.txt` as `text/plain` with the site's default
+    headers, and 404 for any other path. tshia.ng starts with `mode: testing`, `mx:
+    *.mailbox.org` (its MX are `mxext1` to `mxext4.mailbox.org`; mailbox.org's own policy
+    names `*.mailbox.org` too), `max_age: 86400`, and moves to `enforce` after one or two weeks
+    without a TLS report of a failure. SPEC.md ("web") is updated first. The runbook names the
+    DNS records: `mta-sts` (A/AAAA or CNAME), TXT `_mta-sts` with `v=STSv1; id=…`, and TXT
+    `_smtp._tls` with `v=TLSRPTv1; rua=mailto:postmaster@<domain>`.
+  - Verify: machine test with `site_check.py`; on the server, the policy fetched over HTTPS.
+  - Files: `SPEC.md`, `roles/web/`, `roles/audit/`, `scripts/site_check.py`, `tests/`,
+    `docs/runbook.md`
+  - Size: M · Depends on: golive-3 · Needs from the owner: the DNS records
+
 ## Phase 4: deploy
 
 - [x] **deploy-1: One upload account per site** (2026-11-26; the package is `rsync-rrsync`; a
@@ -367,6 +393,17 @@ files, M three to five.
   - Files: `scripts/observatory.py`, `tests/test_observatory.py`, `docs/runbook.md`
   - Size: M · Depends on: golive-2 · Needs from the owner: DNS, the deploy secrets, the check on
     securityheaders.com
+  - So far (2026-11-29): the entry is in `sites.yml` (its headers live there, the owner); the
+    deploy secrets are set in the website's repository and its deploy job uploaded the site
+    (1.6 MB, to the server's address); DNS points to the server, with CAA. A run against the
+    server without DNS ended red (Caddy has no certificate; the runbook now puts DNS first),
+    and after `web_acme_ca` was removed Caddy kept serving a staging certificate until it was
+    restarted by hand (web-5). Since then real certificates from Let's Encrypt. Observatory:
+    A+, score 130, only `strict-transport-security` failing (`max-age=300`).
+    securityheaders.com: A, the one warning HSTS' `max-age`. So the owner confirmed every
+    subdomain and moved tshia.ng to `hsts: full` now, not in golive-5; the registrar's CNAME
+    `mail.tshia.ng`, not needed by mailbox.org, was deleted first. Open: a green run with it,
+    and both checks again.
 
 - [ ] **golive-4: The rebuild, proven once**
   - Acceptance: A second fresh test machine (owner, 2026-11-26: a rented server is not

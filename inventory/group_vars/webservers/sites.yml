@@ -7,7 +7,9 @@ sites:
     aliases: [www.tshia.ng]
     # The public half of the deploy key (docs/runbook.md, "Adding a site"); not a secret.
     deploy_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID0zucpMoLfbVB4+HuroysoGoXAH9rWG39/L7U0L/v7+ deploy-tshia.ng"
-    # hsts: trial until the owner has confirmed that every subdomain serves HTTPS (golive-5).
+    # Every subdomain serves HTTPS: www here, mta-sts with web-6; mail.tshia.ng, a CNAME the
+    # registrar had set, is gone (the owner, 2026-11-29).
+    hsts: full
     redirects:
       - { from: /now, to: /jetzt/ }
       - { from: /tools, to: /werkzeuge/ }
