@@ -166,11 +166,17 @@ it only when each one serves HTTPS.
 2. Add an entry to `inventory/group_vars/webservers/sites.yml`; SPEC.md, "web", shows every
    field. Put the **public** half (`~/.ssh/deploy-example.org.pub`, one line) into
    `deploy_key`. A public key is not a secret.
-3. Run `uv run ansible-playbook site.yml`. It creates the site's account and folder, and the
+3. Set up DNS for the new domain as in step 6, and wait until `dig` shows it. **Before the
+   run:** Caddy gets the site's certificate only through DNS, also from the staging service.
+   Without one it ends every TLS handshake with an "internal error", and the audit ends the
+   run red with "TLS 1.2 is refused" (found on 2026-11-29 with tshia.ng).
+4. Run `uv run ansible-playbook site.yml`. It creates the site's account and folder, and the
    audit checks the site (until the first upload only TLS, headers, redirects and the 404).
-4. Set up DNS for the new domain as in step 6.
+   Adding a site made the CIS scan find failing rules once, so that run applied them and
+   **restarted the server** (seen on 2026-11-29, tshia.ng). Run the command a second time;
+   it has to report `changed=0`.
 5. Give the private half to the site's repository (step 8) and delete the local copy when it
-   is stored there.
+   is stored there. The upload needs no DNS: it can go to the server's address before.
 
 ## 8. The deploy secrets of a site's repository
 
