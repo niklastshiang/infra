@@ -1,5 +1,5 @@
 <h1 align="center">
-  <code>INFRA://TSHIA.NG</code>
+  <code>TSHIA.NG://INFRA</code>
 </h1>
 
 <p align="center">
@@ -48,7 +48,8 @@ turns a fresh Rocky Linux 10.3 VPS into that server, and brings an existing one 
 sets up Caddy 2.11.9 with TLS, the security headers and the redirects, hardens the system, and
 turns on nightly automatic updates. It is written with Ansible (ansible-core 2.22.0).
 
-**tshia.ng is online on it** (since 2026-11-29), with real Let's Encrypt certificates and HSTS
+**tshia.ng is online on it** (since 2026-11-29; its source is
+[TSHIA.NG://SITE](https://github.com/niklastshiang/tshia.ng)), with real Let's Encrypt certificates and HSTS
 for the domain and every subdomain. Two watchers, one on the server and one on GitHub, message the
 owner on Telegram when something breaks and when it is fixed again. A site can also publish an
 MTA-STS policy for its mail; tshia.ng's is in testing mode.
