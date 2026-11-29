@@ -79,6 +79,15 @@ files, M three to five.
   - Files: `roles/base/`
   - Size: S · Depends on: base-1
 
+- [x] **base-5: The journal keeps 14 days** (owner's decision, 2026-11-29; machine test green)
+  - Acceptance: The journal keeps nothing older than 14 days (`MaxRetentionSec=14day`, a
+    drop-in of its own); journald restarts through a handler when it changes. The CIS
+    remediation does not write the same file; the second run changes nothing.
+  - Verify: machine test: the running journald's merged configuration has
+    `MaxRetentionSec=14day`; second run changed=0; CIS without a failing rule.
+  - Files: `roles/base/`, `SPEC.md`, `tests/vm/verify.sh`
+  - Size: XS · Depends on: base-1
+
 ### Checkpoint: base
 - [x] A fresh machine ends with an admin, closed root login, firewall and updates; the second
       run changes nothing

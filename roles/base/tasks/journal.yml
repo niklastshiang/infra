@@ -1,0 +1,32 @@
+---
+# The journal keeps nothing older than 14 days (the owner, 2026-11-29): the website's privacy
+# statement says that error messages in the system log may in single cases contain an IP
+# address and are deleted after 14 days. Caddy writes no access log (SPEC.md, "web").
+# Option and time syntax: MaxRetentionSec= in journald.conf(5), time spans as in systemd.time(7),
+# https://www.freedesktop.org/software/systemd/man/latest/journald.conf.html (read on 2026-11-29).
+# The CIS remediation (roles/hardening) appends its three journald settings to the last
+# drop-in it finds (seen on 2026-11-29), which is this one. They are written here already,
+# so the remediation finds nothing to fix and the second run changes nothing.
+- name: The folder for the journal's own settings exists
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The journal keeps 14 days
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (roles/base). See SPEC.md, "base", Journal.
+      [Journal]
+      Storage=persistent
+      ForwardToSyslog=no
+      Compress=yes
+      MaxRetentionSec=14day
+    dest: /etc/systemd/journald.conf.d/60-infra-retention.conf
+    owner: root
+    group: root
+    # 0640: what the CIS rule for the journal's configuration files asks for.
+    mode: "0640"
+  notify: Restart the journal

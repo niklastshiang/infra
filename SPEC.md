@@ -90,6 +90,11 @@ password typed is the one the admin gets; on every later run it is the one `sudo
   443/udp for HTTP/3), over IPv4 and IPv6. Everything else is dropped.
 - **SELinux** stays enforcing.
 - **Time:** `chrony`, the server's clock in UTC.
+- **Journal:** keeps nothing older than 14 days (`MaxRetentionSec=14day` in a drop-in of its
+  own, `/etc/systemd/journald.conf.d/60-infra-retention.conf`). Decided by the owner on
+  2026-11-29, because the website's privacy statement says that error messages in the system
+  log may in single cases contain an IP address and are deleted after 14 days. This covers
+  sshd's log lines as well.
 - **Updates:** `dnf-automatic` installs all updates daily, Caddy's from the COPR included
   (decided by the owner on 2026-11-26: a security fix does not wait for a commit). The version
   in ADR 0003 is the one the server starts with; the audit records the one that runs.
@@ -190,7 +195,9 @@ For every site Caddy does the following.
 - **`/.well-known/security.txt`** is served as `text/plain; charset=utf-8`.
 - **Logs:** Caddy writes no access log (decided by the owner on 2026-11-26). Errors go to the
   journal. The server therefore stores no visitor's IP address, and nobody can look up later
-  who requested what. The hosting section of the website's privacy statement says so.
+  who requested what. The hosting section of the website's privacy statement says so. An error
+  message in the journal may in single cases contain an IP address; the journal keeps 14 days
+  (see "base", Journal; decided by the owner on 2026-11-29), and the privacy statement names it.
 
 The configuration is checked with `caddy validate` before Caddy reloads it; an invalid
 configuration never replaces a working one. On the test machine, Caddy issues its certificates

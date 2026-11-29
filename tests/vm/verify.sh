@@ -56,6 +56,9 @@ must "SSH lets each site's upload account in" sshd_setting "allowusers deploy-si
 must "SSH lets nobody else in" says "3" "sshd -T 2>/dev/null | grep -ci '^allowusers '"
 must "SSH forwards nothing" sshd_setting "allowtcpforwarding no"
 
+# base: the journal keeps 14 days (the merged configuration of the running systemd, any file)
+must "the journal keeps 14 days" as_root "systemd-analyze cat-config systemd/journald.conf | grep -qx 'MaxRetentionSec=14day'"
+
 # base: firewall, SELinux, time
 must "the firewall runs and starts with the server" as_root "systemctl is-active -q firewalld && systemctl is-enabled -q firewalld"
 must "the firewall drops what is not allowed" says "drop" "firewall-cmd --get-default-zone"

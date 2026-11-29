@@ -13,3 +13,6 @@
 
 - name: Automatic updates
   ansible.builtin.import_tasks: updates.yml
+
+- name: The journal
+  ansible.builtin.import_tasks: journal.yml
