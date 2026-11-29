@@ -118,7 +118,9 @@
     state: directory
     owner: root
     group: root
-    mode: "0755"
+    # The same as the hardening role sets for this folder; two modes would change it on
+    # every run.
+    mode: "0700"
 
 - name: The ACME service Caddy was configured with is written down
   ansible.builtin.copy:
@@ -126,7 +128,7 @@
     dest: /etc/infra/caddy-acme-ca
     owner: root
     group: root
-    mode: "0644"
+    mode: "0600"
   notify: Restart Caddy
 
 - name: The folder for Caddy's own service settings exists
