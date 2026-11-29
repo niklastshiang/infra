@@ -149,7 +149,9 @@ DNSSEC is up to your registrar; V1 does not need it.
 When the audit is green and DNS points to the server:
 
 1. Delete the `web_acme_ca` line from `inventory/hosts.yml`.
-2. Run `uv run ansible-playbook site.yml` again. Caddy asks Let's Encrypt for real certificates.
+2. Run `uv run ansible-playbook site.yml` again. The run restarts Caddy (a change of
+   `web_acme_ca` always does), and Caddy asks Let's Encrypt for real certificates at once. No
+   restart by hand.
 3. Open `https://example.org` in a browser.
 
 HSTS starts as `trial` (five minutes). Moving a site to `hsts: full` binds every subdomain; do

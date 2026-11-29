@@ -128,7 +128,7 @@ files, M three to five.
   - Files: `roles/web/`, `inventory/group_vars/webservers/sites.yml`, `tests/vm/site/`
   - Size: M · Depends on: web-3
 
-- [ ] **web-5: A change of the ACME service restarts Caddy**
+- [x] **web-5: A change of the ACME service restarts Caddy** (2026-11-29)
   - Why (2026-11-29, golive-3): with DNS in place Caddy took a certificate from Let's
     Encrypt's staging service; after `web_acme_ca` was removed, the role's reload kept serving
     it, and the audit ended red ("unable to get local issuer certificate"). A restart by hand
@@ -139,6 +139,11 @@ files, M three to five.
     certificates" names no restart by hand.
   - Files: `roles/web/`, `docs/runbook.md`
   - Size: S · Depends on: –
+  - Done (2026-11-29): the role writes the chosen ACME service to `/etc/infra/caddy-acme-ca`
+    after the Caddyfile (and its `caddy validate`); a change of that file notifies "Restart
+    Caddy", so setting, changing or removing `web_acme_ca` restarts Caddy. The first run after
+    this change restarts it once on an existing server (the file is new). Runbook step 6 names
+    no restart by hand.
 
 - [ ] **web-6: MTA-STS for a site's mail** (the owner, 2026-11-29)
   - Acceptance: a site's optional `mta_sts` entry (mode, mx, max_age) makes Caddy serve

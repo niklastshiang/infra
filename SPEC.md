@@ -125,6 +125,11 @@ For every site Caddy does the following.
 - **TLS:** certificates come from Let's Encrypt (ZeroSSL as Caddy's fallback) and renew
   themselves. TLS 1.2 and 1.3 only, with the cipher suites and curves of Mozilla's
   "intermediate" profile set explicitly (guidelines 6.0, read on 2026-11-26).
+- **A change of the ACME service restarts Caddy** (found on 2026-11-29, web-5): setting,
+  changing or removing `web_acme_ca` restarts it, because a reload keeps serving a certificate
+  that came from the old service. The role keeps the chosen service in
+  `/etc/infra/caddy-acme-ca`; its change is what restarts Caddy. A run that changes neither it
+  nor the sandbox only reloads.
 - **HTTP** answers with a 301 to HTTPS.
 - **Headers** on every answer, error pages and redirects included: the seven headers of
   `docs/security-headers.md` in `tshia.ng`. They are the default for every site. A site may

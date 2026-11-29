@@ -59,6 +59,30 @@
     validate: /usr/bin/caddy validate --adapter caddyfile --config %s
   notify: Reload Caddy
 
+# Why a file, why a restart (2026-11-29, tshia.ng): Caddy keeps the certificates it already
+# has. When web_acme_ca was removed, the new Caddyfile was only reloaded and Caddy went on
+# serving the staging certificate (the audit ended red: "unable to get local issuer
+# certificate"); a restart by hand made it fetch a real one. So this file holds the ACME
+# service the Caddyfile names, and every change of it (set, changed, removed) restarts Caddy.
+# It comes after the Caddyfile task, which runs `caddy validate`; a handler only runs when
+# the whole play got that far. A run that changes neither stays quiet.
+- name: The folder for the settings of this repository exists
+  ansible.builtin.file:
+    path: /etc/infra
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The ACME service Caddy was configured with is written down
+  ansible.builtin.copy:
+    content: "{{ web_acme_ca | default('', true) }}\n"
+    dest: /etc/infra/caddy-acme-ca
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Caddy
+
 - name: The folder for Caddy's own service settings exists
   ansible.builtin.file:
     path: /etc/systemd/system/caddy.service.d
