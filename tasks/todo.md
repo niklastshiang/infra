@@ -174,8 +174,9 @@ files, M three to five.
     CRLF under `/srv/www/mta-sts.<domain>/.well-known/`, a Caddy block that serves only that
     path and answers 404 elsewhere), the audit and `site_check.py` (exact body, content type,
     headers, 404), the machine test (`site.test` has an entry) and tshia.ng's entry
-    (`testing`, `*.mailbox.org`, 86400) are in. Not done on the real server: the owner sets
-    the DNS records of the runbook ("MTA-STS") first, then runs the command; later `enforce`.
+    (`testing`, `*.mailbox.org`, 86400) are in. On the real server since 2026-12-01: the DNS
+    records are set, the run is done, the policy answers over HTTPS. Open: `enforce` after
+    one or two weeks without a TLS report of a failure.
 
 - [x] **web-7: Stricter headers, a teapot and a text for curl** (the owner, 2026-11-29)
   - Acceptance: every answer of every site sends `Referrer-Policy: no-referrer` and
@@ -202,8 +203,9 @@ files, M three to five.
     everything else; an assert checks both entries. `site_check.py` checks the teapot (or its
     absence) and every `curl` path with a curl and a browser `User-Agent` over HTTPS and HTTP;
     its other requests send no `User-Agent`, so the HTTP redirect check stays. The machine
-    test's site sets both. Not done on the real server: the run, and the website's
-    `/terminal.txt` (until it is uploaded, curl gets the page).
+    test's site sets both. On the real server since 2026-12-01: the owner's run; the website
+    builds `/terminal.txt` and `/en/terminal.txt` itself (Hugo's `terminal` output of the
+    home page) and had them up already. The outside watcher's check passes from this computer.
 
 - [ ] **web-8: An onion address for the sites** (the owner, 2026-11-29: "für die Zukunft")
   - Acceptance: tshia.ng is also reachable as a Tor onion service (v3) on the same server:
@@ -420,7 +422,8 @@ files, M three to five.
     green: second run `changed=0`, CIS no failing rule, Lynis 87, 125 of 125 checks. On the
     real server the first night after the run still reports once (the new rule file, and the
     rotated logs leave the database); the night after, the "wieder gut" message comes.
-    Open: the run on the real server.
+    Run on the real server on 2026-12-01 (the owner). Still to see: the "wieder gut" message
+    on the second morning after it.
 
 ### Checkpoint: watch
 - [ ] Success criterion 7 holds on the test machine
