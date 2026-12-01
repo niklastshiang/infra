@@ -510,6 +510,23 @@ files, M three to five.
   - Size: S · Depends on: golive-3 · Needs from the owner: the DNS change, the deploy secrets
     in the Stickler repository, switching Pages off
 
+- [ ] **golive-7: DNSSEC for tshia.ng** (the owner, 2026-12-01; waiting for a registrar)
+  - State (2026-12-01): the .ng zone is signed (DS for `ng.` in the root zone); tshia.ng is not
+    (registry RDAP: registrar HostAfrica, `delegationSigned: false`; DNS on HostAfrica's
+    `ns1/ns2.host-ww.net`, no DNSKEY). HostAfrica's support says it cannot do DNSSEC for .ng.
+    NiRA reported in July 2026 that 15 of 164 accredited registrars offer it; `nira.org.ng` and
+    `nic.net.ng` have DS records and validate. The owner asked HostAfrica for its plans and
+    NiRA for the list of registrars.
+  - For now (2026-12-01): no move of the domain or its DNS for this alone; HSTS preload, CAA
+    and MTA-STS already cover most of what DNSSEC would add, and a move risks every record of
+    the zone. Look again in June 2027, or earlier when HostAfrica or NiRA answer.
+  - Acceptance: `dig +dnssec tshia.ng` at a validating resolver returns the AD flag; every
+    record of the zone (A, AAAA, `www`, CAA, MX, `mta-sts`, `_mta-sts`, `_smtp._tls`) resolves
+    as before; the outside watcher stays green.
+  - Verify: `dig +short DS tshia.ng`, `dig +dnssec tshia.ng A @1.1.1.1`, a DNSSEC analyzer.
+  - Files: `docs/runbook.md` (a section on DNSSEC), an ADR if the DNS or the domain moves
+  - Size: S · Depends on: golive-3 · Needs from the owner: a registrar that can do it
+
 - [x] **golive-4: The rebuild, proven once** (2026-11-29)
   - Acceptance: A second fresh test machine (owner, 2026-11-26: a rented server is not
     needed), the same command, the same green audit, without anything from the first server.
