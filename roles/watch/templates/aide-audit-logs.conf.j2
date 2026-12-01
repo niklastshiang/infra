@@ -1,0 +1,4 @@
+# Written by the infra repository (roles/watch, SPEC.md "watch"). auditd keeps every log
+# (keep_logs, CIS) and starts a new audit.log.<n> several times a day; that is no change of the
+# system (watch-4). audit.log itself and the folder stay checked by /etc/aide.conf.
+!/var/log/audit/audit\.log\.[0-9]+$

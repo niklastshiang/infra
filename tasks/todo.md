@@ -401,6 +401,27 @@ files, M three to five.
   - Files: `.github/workflows/watch.yml`, `scripts/site_check.py`, `tests/test_site_check.py`
   - Size: M · Depends on: watch-1, web-4 · Needs from the owner: the bot's token and the chat id
 
+- [x] **watch-4: AIDE ignores auditd's rotated logs** (the owner, 2026-12-01)
+  - Why: on 2026-11-30 at 04:03 the server's watcher told "AIDE: system files changed since
+    the night before". AIDE's report named only six new files, `/var/log/audit/audit.log.17`
+    to `.22`: auditd keeps every log (`keep_logs`, CIS) and rotates at 8 MB, several times a
+    day. So the same line would come every night, never be over, and swallow a real change.
+  - Acceptance: AIDE's configuration leaves out `/var/log/audit/audit.log.<n>`; every other
+    file is checked as before, `audit.log` itself included. The CIS remediation's settings in
+    `/etc/aide.conf` stay as they are, and the second run changes nothing.
+  - Verify: machine test: a database, a forced rotation (`auditctl --signal rotate`), then
+    `aide-check` reports nothing; a new file under `/etc` is still reported.
+  - Files: `roles/watch/`, `tests/vm/verify.sh`, `SPEC.md`
+  - Size: S · Depends on: watch-2
+  - Done (2026-12-01): the rule `!/var/log/audit/audit\.log\.[0-9]+$` in
+    `/etc/aide.d/infra-audit-logs.conf`, which Rocky Linux's `/etc/aide.conf` reads; the CIS
+    remediation's file is not touched. `aide -p` shows `audit.log` still under the rule
+    `/var/log/audit PERMS`. The machine test's new check was red before the rule. Machine test
+    green: second run `changed=0`, CIS no failing rule, Lynis 87, 125 of 125 checks. On the
+    real server the first night after the run still reports once (the new rule file, and the
+    rotated logs leave the database); the night after, the "wieder gut" message comes.
+    Open: the run on the real server.
+
 ### Checkpoint: watch
 - [ ] Success criterion 7 holds on the test machine
 - [x] A real Telegram message has arrived (2026-11-29, from the server's watcher)
@@ -408,7 +429,7 @@ files, M three to five.
 
 ## Phase 8: golive
 
-- [ ] **golive-1: The runbook**
+- [x] **golive-1: The runbook** (2026-12-01; followed in golive-2 to golive-4)
   - Note: the website's workflow names `user@host:/path/to/webroot/` as `DEPLOY_TARGET`; with
     `rrsync` it has to be `deploy-tshia-ng@<host>:`, with nothing after the colon.
   - Acceptance: `docs/runbook.md` covers renting a server, the DNS records (A, AAAA, `www`,

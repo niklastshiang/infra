@@ -216,6 +216,16 @@ must "changed system files are told" told 1 "^$name: AIDE: system files changed"
 must "the database is renewed after the update" as_root "/usr/local/libexec/infra/aide-update && /usr/local/libexec/infra/aide-check"
 must "the watcher runs after the renewal" watch_now
 must "the renewal is told as solved" told 1 "^$name, wieder gut: AIDE: system files changed"
+# auditd keeps every log and starts a new audit.log.<n> several times a day (watch-4).
+aide_finds() { as_root "/usr/local/libexec/infra/aide-check && test -s /var/lib/infra/watch/aide-problem"; }
+# A fresh database first: the stand-in for Telegram and this list have just written to /root.
+as_root "ls /var/log/audit > /root/audit-before; /usr/local/libexec/infra/aide-update"
+as_root "auditctl --signal rotate; sleep 2"
+must "auditd starts a new log" as_root "ls /var/log/audit | grep -qvxFf /root/audit-before"
+must_not "AIDE does not report auditd's rotated logs" aide_finds
+as_root "echo watch-4 > /etc/infra-aide-test"
+must "AIDE still reports a new file under /etc" aide_finds
+as_root "rm -f /etc/infra-aide-test /root/audit-before; /usr/local/libexec/infra/aide-check"
 as_root "systemctl stop fake-telegram"
 
 # watch: the outside watcher (watch.yml) from this computer, against a stand-in for Telegram here

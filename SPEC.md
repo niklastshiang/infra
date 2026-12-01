@@ -342,6 +342,12 @@ Two watchers, because a server cannot report its own outage.
   compares the system files with the database of the night before, and the watcher reports
   every change since then; after a successful update the database is written anew, so the
   update's own changes are not reported. The gap is the few minutes of the update itself.
+- **auditd's rotated logs are not a change** (the owner, 2026-12-01): auditd keeps every log
+  (`keep_logs`, CIS) and starts a new `/var/log/audit/audit.log.<n>` several times a day.
+  AIDE does not report these files (a rule in `/etc/aide.d/`, which Rocky Linux's
+  `/etc/aide.conf` reads). Otherwise the same line would be reported every night, it would
+  never be "over", and a real change would never get a message of its own (seen on the real
+  server on 2026-11-30). The price: a rotated log that is deleted is not reported either.
 - **Without the bot's token** (no `~/.config/infra/secrets.yml` on the computer that runs the
   command) the watcher is installed but stays off, and the run says so. A secrets file that
   others can read stops the run.

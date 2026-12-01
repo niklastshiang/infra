@@ -60,6 +60,16 @@
     - aide-check
     - aide-update
 
+# /etc/aide.conf reads /etc/aide.d/*.conf; the CIS remediation's own file stays untouched.
+# Mode as /etc/aide.conf's.
+- name: AIDE leaves out auditd's rotated logs
+  ansible.builtin.template:
+    src: aide-audit-logs.conf.j2
+    dest: /etc/aide.d/infra-audit-logs.conf
+    owner: root
+    group: root
+    mode: "0600"
+
 # The same script that tests/test_notify.py checks, standard library only.
 - name: The script that sends the messages is in place
   ansible.builtin.copy:
