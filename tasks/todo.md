@@ -50,7 +50,8 @@ files, M three to five.
   - Size: S · Depends on: the next version update
 
 ### Checkpoint: harness
-- [ ] The machine test is green in CI, or the owner has decided the fallback
+- [x] The machine test is green in CI, or the owner has decided the fallback (2026-12-01: every
+  push runs `scripts/check.sh full` with the machine test, green since watch-4)
 - [ ] ADR 0006 and 0007 confirmed or changed
 - [ ] Review with the owner
 
@@ -365,7 +366,9 @@ files, M three to five.
   - Size: M · Depends on: audit-1, web-4, base-2
 
 ### Checkpoint: audit
-- [ ] Success criteria 1 to 5 hold on the test machine
+- [x] Success criteria 1 to 5 hold on the test machine (2026-12-01, machine test of watch-4:
+  second run `changed=0`, CIS no failing rule, Lynis 87 without a warning, ssh-audit clean,
+  `site_check.py` for the test sites, the upload account's twelve checks)
 - [ ] Review with the owner
 
 ## Phase 7: watch
@@ -439,7 +442,8 @@ files, M three to five.
     on the second morning after it.
 
 ### Checkpoint: watch
-- [ ] Success criterion 7 holds on the test machine
+- [x] Success criterion 7 holds on the test machine (2026-12-01, machine test of watch-4: a
+  site down told once, its return once, a certificate with fewer than 14 days told)
 - [x] A real Telegram message has arrived (2026-11-29, from the server's watcher)
 - [ ] Review with the owner
 
@@ -585,5 +589,8 @@ files, M three to five.
     the commit that marks this task done, set after CI was green on it.
 
 ### Checkpoint: complete
-- [ ] All ten success criteria of the spec hold
+- [x] All ten success criteria of the spec hold (2026-12-01: 1-3, 5, 7 in the machine test;
+  4 by `watch.yml` against tshia.ng; 5 also by the website's deploy job, green; 6 Observatory
+  A+ score 140 again today, securityheaders.com A+ by the owner on 2026-11-29, headers only
+  added since; 8 golive-4; 9 golive-2 to golive-4; 10 CI green, tag `1`, README origin)
 - [ ] Release 1 approved by the owner
