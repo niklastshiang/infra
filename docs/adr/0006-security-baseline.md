@@ -2,6 +2,7 @@
 
 - Status: accepted; on Rocky Linux the benchmark is the one for Red Hat Enterprise Linux 10
   ([ADR 0010](0010-rocky-only.md), 2026-11-28)
+- Confirmed: by the owner on 2026-12-01, after the real server met it (checkpoint harness)
 - Date: 2026-11-26
 - Decided by: owner
 

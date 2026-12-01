@@ -52,8 +52,8 @@ files, M three to five.
 ### Checkpoint: harness
 - [x] The machine test is green in CI, or the owner has decided the fallback (2026-12-01: every
   push runs `scripts/check.sh full` with the machine test, green since watch-4)
-- [ ] ADR 0006 and 0007 confirmed or changed
-- [ ] Review with the owner
+- [x] ADR 0006 and 0007 confirmed or changed (confirmed by the owner, 2026-12-01)
+- [x] Review with the owner (2026-12-01)
 
 ## Phase 2: base
 
@@ -107,7 +107,7 @@ files, M three to five.
 ### Checkpoint: base
 - [x] A fresh machine ends with an admin, closed root login, firewall and updates; the second
       run changes nothing
-- [ ] Review with the owner
+- [x] Review with the owner (2026-12-01)
 
 ## Phase 3: web
 
@@ -248,8 +248,8 @@ files, M three to five.
 
 ### Checkpoint: web and deploy
 - [x] A fixture site uploaded through its deploy account passes `site_check.py`
-- [ ] The owner has read the Caddyfile the role writes and finds it readable
-- [ ] Review with the owner
+- [x] The owner has read the Caddyfile the role writes and finds it readable (2026-12-01)
+- [x] Review with the owner (2026-12-01)
 
 ## Phase 5: hardening
 
@@ -345,7 +345,7 @@ files, M three to five.
 ### Checkpoint: hardening
 - [x] Success criterion 2: no failing rule outside the approved exceptions
 - [x] The provider question has its memory figures
-- [ ] Review with the owner
+- [x] Review with the owner (2026-12-01)
 
 ## Phase 6: audit
 
@@ -369,7 +369,7 @@ files, M three to five.
 - [x] Success criteria 1 to 5 hold on the test machine (2026-12-01, machine test of watch-4:
   second run `changed=0`, CIS no failing rule, Lynis 87 without a warning, ssh-audit clean,
   `site_check.py` for the test sites, the upload account's twelve checks)
-- [ ] Review with the owner
+- [x] Review with the owner (2026-12-01)
 
 ## Phase 7: watch
 
@@ -445,7 +445,7 @@ files, M three to five.
 - [x] Success criterion 7 holds on the test machine (2026-12-01, machine test of watch-4: a
   site down told once, its return once, a certificate with fewer than 14 days told)
 - [x] A real Telegram message has arrived (2026-11-29, from the server's watcher)
-- [ ] Review with the owner
+- [x] Review with the owner (2026-12-01)
 
 ## Phase 8: golive
 
@@ -593,4 +593,4 @@ files, M three to five.
   4 by `watch.yml` against tshia.ng; 5 also by the website's deploy job, green; 6 Observatory
   A+ score 140 again today, securityheaders.com A+ by the owner on 2026-11-29, headers only
   added since; 8 golive-4; 9 golive-2 to golive-4; 10 CI green, tag `1`, README origin)
-- [ ] Release 1 approved by the owner
+- [x] Release 1 approved by the owner (2026-12-01)
