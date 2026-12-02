@@ -40,7 +40,7 @@ Decided in ADR 0002, 0003 and 0010, checked on 2026-11-26 and 2026-11-28.
 | ansible-core | 2.22.0 |
 | Collection `ansible.posix` | 2.2.2 |
 | ansible-lint | 26.11.1 |
-| Python on the control computer, uv | 3.15, 0.13.10 |
+| Python on the control computer, uv | 3.15, 0.13.12 |
 | OpenSCAP with `scap-security-guide` (from Rocky Linux) | 1.4.6, 0.1.82 |
 | ssh-audit, Lynis | 3.9.0, 3.1.7 |
 
