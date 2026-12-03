@@ -230,6 +230,16 @@ files, M three to five.
     privacy page of the website names it if it changes what the server processes.
   - Open before it starts: whether the onion key is backed up (a rebuild otherwise gives a new
     address), and which sites get one.
+  - Open before it starts (the owner, 2026-12-02, from
+    https://マリウス.com/how-i-publish-this-website/, published 2026-12-02, read that day):
+    - Windcloud confirms in writing that a Tor onion service may run on the server (a hidden
+      service only, no relay, no exit). The author of that article asked his data centre the
+      same before he started.
+    - Whether the onion site gets a build of its own. The pages of tshia.ng link relatively,
+      but the Atom feed, the sitemap and the canonical links hold absolute URLs: served
+      unchanged, they send a Tor visitor to https://tshia.ng. A build of its own is a second
+      Hugo run with the onion address as `baseURL` in the website's repository and a second
+      upload; without it the task says which links leave Tor.
   - Verify: the machine test reaches the onion service through Tor inside the machine;
     `scripts/check.sh full`.
   - Files: `roles/web`, a new role or tasks for Tor, `SPEC.md`, `docs/runbook.md`
