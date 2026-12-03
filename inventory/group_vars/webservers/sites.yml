@@ -37,3 +37,20 @@ sites:
     # the website's Hugo builds it as /terminal.txt and /en/terminal.txt. Until a file is
     # uploaded, curl gets the page (on HTTP the 301) like everyone else (SPEC.md, "web").
     curl: {"/": "/terminal.txt", "/en/": "/en/terminal.txt"}
+
+  - domain: stickler.tshia.ng
+    # The public half of the deploy key (docs/runbook.md, "Adding a site"); not a secret.
+    deploy_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJhPgEbszpwQL3Ohgjwo5Ra3BHGc2KyFiDvo3xSH3j8T deploy-stickler.tshia.ng"
+    # tshia.ng already says includeSubDomains, so a visitor of the main site holds this one to
+    # HTTPS for two years anyway.
+    hsts: full
+    # The site's own policy (the meta element of its pages) without what a header can refuse
+    # outright: its one script (site.js), the video and the audio sample come from the site.
+    csp: >-
+      default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self';
+      media-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none';
+      frame-ancestors 'none'
+    # One 404 page, in English, for both languages; the site has none under /de/.
+    error_pages:
+      - { path: /, page: /404.html }
+    short_cache: ["/fonts/*"]

@@ -536,6 +536,17 @@ files, M three to five.
   - Files: `inventory/group_vars/webservers/sites.yml`, `docs/runbook.md`
   - Size: S · Depends on: golive-3 · Needs from the owner: the DNS change, the deploy secrets
     in the Stickler repository, switching Pages off
+  - State (2026-12-03): the entry is in `sites.yml` with a policy of its own (`script-src
+    'self'` for the site's one script, `media-src 'self'`; SPEC.md, "Scripts", the owner,
+    2026-12-02). The Stickler repository's deploy job (branch `claude/site-own-server`, started
+    by hand) uploaded the site on 2026-12-02 while GitHub Pages served it. The owner changed
+    the CNAME on 2026-12-03; the run after it still ended red, the certificate came after a
+    restart of Caddy (docs/runbook.md, "Moving a site that is live somewhere else"). The run
+    after that: green, `changed=0`; `site_check.py` passes for both sites; pages, the script
+    and the 404 answer with the site's headers.
+  - Open: the owner switches GitHub Pages off when the old record's TTL (four hours) has
+    passed and merges `claude/site-own-server` into the Stickler repository's `main`; then the
+    old Pages URL is asked once more.
 
 - [ ] **golive-7: DNSSEC for tshia.ng** (the owner, 2026-12-01; waiting for a registrar)
   - State (2026-12-01): the .ng zone is signed (DS for `ng.` in the root zone); tshia.ng is not

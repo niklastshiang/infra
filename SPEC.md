@@ -152,9 +152,10 @@ For every site Caddy does the following.
 - **Scripts:** the default policy allows none. A site's own policy may allow scripts from the
   site itself (`script-src 'self'`) and nothing wider: no inline script, no `eval`, no other
   host. The owner, on 2026-11-26: tshia.ng gets one script, the tab prank of
-  disable-javascript.org, which shows visitors who have JavaScript on what a script can do;
-  Stickler's site uses none. A site's own policy also covers audio or video, which the default
-  forbids.
+  disable-javascript.org, which shows visitors who have JavaScript on what a script can do.
+  The owner, on 2026-12-02: Stickler's site keeps its one script (`site.js`: the copy buttons,
+  and the overview video holds still when the system asks for less motion; the site works
+  without it). A site's own policy also covers audio or video, which the default forbids.
 - **HSTS in two stages,** because `includeSubDomains` and `preload` bind every subdomain:
   `hsts: trial` sends `max-age=300`, `hsts: full` sends
   `max-age=63072000; includeSubDomains; preload`. V1 goes online with `trial` and moves to
@@ -493,9 +494,10 @@ Comments say why, in English. Commit messages in English.
 
 ## Out of Scope (Deferred)
 
-- Moving Stickler's site: later, as a step of its own. V1 only makes sure a second site with
-  its own Content-Security-Policy is possible. Stickler's site uses a script today (`site.js`);
-  it has to work without one before it moves here, which is a task for Stickler's repository.
+- Moving Stickler's site was no part of V1, which only made sure a second site with its own
+  Content-Security-Policy is possible. It moves with golive-6 (tasks/todo.md), with its script
+  ("Scripts" above; the owner, 2026-12-02, instead of "it has to work without one before it
+  moves here").
 - Entering tshia.ng in the HSTS preload list: by hand, after HSTS is `full` and has run for a
   while. Hard to undo.
 - Renting the server and setting DNS through a provider's API: by hand, the runbook says what.
@@ -516,7 +518,7 @@ The owner, on 2026-11-26:
 - The outside watcher checks once an hour. That is about 720 CI minutes a month for a private
   repository; the owner expects the repository to be public by then, where they cost nothing.
 - Scripts only from a site's own files, and only where its entry says so: tshia.ng for the tab
-  prank of disable-javascript.org, Stickler's site none.
+  prank of disable-javascript.org, Stickler's site for its `site.js`.
 
 ## Open Questions
 

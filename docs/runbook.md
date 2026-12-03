@@ -181,6 +181,31 @@ it only when each one serves HTTPS.
 6. Give the private half to the site's repository (step 8) and delete the local copy when it
    is stored there. The upload needs no DNS: it can go to the server's address before.
 
+### Moving a site that is live somewhere else
+
+A site that another host still serves (Stickler on GitHub Pages, 2026-12-02) moves in a
+different order, so that its visitors see the old host until the new one has the files:
+
+1. Steps 1 and 2, then the run. It makes the account and the folder and ends red at the audit
+   with "TLS 1.2 is refused" for the new site, as step 3 says: DNS still names the old host.
+   Do not push the entry yet; the outside watcher reads `sites.yml` from `main` and would tell
+   the same every hour.
+2. Step 8 with the server's address in `DEPLOY_TARGET`, then the site's deploy job. The files
+   are on the server now.
+3. Change the DNS record and wait until the domain's own name servers answer with it
+   (`dig +short <domain> CNAME @<name server>`); the certificate authority asks them, not a
+   public resolver.
+4. Restart Caddy on the server: `sudo systemctl restart caddy`. Caddy has asked for the
+   certificate in vain since step 1 and waits longer after every failure, up to hours; the
+   run does not restart it, because its configuration did not change (seen on 2026-12-03:
+   a run after the DNS change still ended red, the certificate came seconds after the
+   restart). `sudo journalctl -u caddy --since "2 min ago" | grep "certificate obtained"`
+   shows it.
+5. The run, twice; the second reports `changed=0`. Then push the entry.
+6. Switch the old host off when the old record's TTL has passed.
+
+Between step 3 and step 4 a visitor with the new record gets a TLS error. Keep it short.
+
 ### MTA-STS
 
 A site's `mta_sts` entry (SPEC.md, "web") makes this server publish the policy at
