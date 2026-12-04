@@ -573,9 +573,13 @@ files, M three to five.
     new address and replaces the Pages jobs with an upload job, off until `DEPLOY_ENABLED`
     is `true`; `scripts/check` passes and still builds below a subpath, for a made-up
     address.
-  - Open: the deploy secrets `DEPLOY_KNOWN_HOSTS` and `DEPLOY_ENABLED`; the branch
-    into the theme's `main` (its first push uploads the demo); `site_check.py`; release 3 of
-    the theme; Pages off.
+    The owner set the three secrets and `DEPLOY_ENABLED`; the branch is in the theme's `main`
+    (6c09491) and its run uploaded the demo. `site_check.py` passes for the three sites
+    (asked at the server's address: this computer's resolver still held the answer from
+    before the record); both languages, both 404 pages, a font and the counter's picture
+    answer with the headers and cache times of the entry.
+  - Open: release 3 of the theme (the owner approves it), then the website's submodule;
+    Pages off in the theme's repository (the owner).
 
 - [ ] **golive-7: DNSSEC for tshia.ng** (the owner, 2026-12-01; waiting for a registrar)
   - State (2026-12-01): the .ng zone is signed (DS for `ng.` in the root zone); tshia.ng is not
