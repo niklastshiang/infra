@@ -578,8 +578,14 @@ files, M three to five.
     (asked at the server's address: this computer's resolver still held the answer from
     before the record); both languages, both 404 pages, a font and the counter's picture
     answer with the headers and cache times of the entry.
-  - Open: release 3 of the theme (the owner approves it), then the website's submodule;
-    Pages off in the theme's repository (the owner).
+  - Decided (the owner, 2026-12-04): no release of the theme only for the demo's address.
+    Release 3 comes with the theme's next real change; until then GitHub Pages stays on and
+    shows the demo as of 2026-12-04, because the workflow no longer publishes there. The
+    theme's pull request at themes.gohugo.io (gohugoio/hugoThemesSiteBuilder#864) is open;
+    whether that site reads `demosite` from the newest tag (v2.0.0, the old address) or from
+    `main` is not checked.
+  - Open, with the theme's next real change: release 3, the website's submodule, then Pages
+    off in the theme's repository (the owner) and the old Pages URL asked once.
 
 - [ ] **golive-7: DNSSEC for tshia.ng** (the owner, 2026-12-01; waiting for a registrar)
   - State (2026-12-01): the .ng zone is signed (DS for `ng.` in the root zone); tshia.ng is not
