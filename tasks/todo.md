@@ -526,7 +526,7 @@ files, M three to five.
     A+ (the owner). The domain is not submitted to the HSTS preload list; that is the owner's
     to decide, and hard to undo.
 
-- [ ] **golive-6: Stickler's site on this server** (the owner, 2026-11-29)
+- [x] **golive-6: Stickler's site on this server** (2026-12-04; the owner, 2026-11-29)
   - Acceptance: `stickler.tshia.ng` is an entry in `sites.yml` with its own deploy key; the
     Stickler repository's own deploy job uploads the built site (only the files, no git on the
     server); the site is uploaded to the server's address while GitHub Pages still serves it;
@@ -544,9 +544,12 @@ files, M three to five.
     restart of Caddy (docs/runbook.md, "Moving a site that is live somewhere else"). The run
     after that: green, `changed=0`; `site_check.py` passes for both sites; pages, the script
     and the 404 answer with the site's headers.
-  - Open: the owner switches GitHub Pages off when the old record's TTL (four hours) has
-    passed and merges `claude/site-own-server` into the Stickler repository's `main`; then the
-    old Pages URL is asked once more.
+  - Done (2026-12-04): the owner switched GitHub Pages off and `claude/site-own-server` is in
+    the Stickler repository's `main`. GitHub's API answers 404 for the repository's Pages
+    site; the old URL `niklastshiang.github.io/stickler/` answers 404 for a path GitHub's CDN
+    had not stored (`/index.html`), and for `/` the stored 301 to https://stickler.tshia.ng/
+    until it runs out (ten minutes). `watch.yml`, run by hand without Telegram: `site_check.py`
+    passes for tshia.ng and stickler.tshia.ng.
 
 - [ ] **golive-7: DNSSEC for tshia.ng** (the owner, 2026-12-01; waiting for a registrar)
   - State (2026-12-01): the .ng zone is signed (DS for `ng.` in the root zone); tshia.ng is not

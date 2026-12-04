@@ -136,7 +136,7 @@ machine, the same command, the same audit, nothing taken from the first server.
 - [x] **The rebuild, proven** (`golive-4`): CIS, Lynis 87 and ssh-audit as on the real server, the second run `changed=0`
 - [x] **Release 1** (`golive-5`)
 - [ ] **MTA-STS to `enforce`** for tshia.ng, after one or two weeks without a TLS report of a failure (`web-6`)
-- [ ] **Stickler's site on this server** (`golive-6`), instead of GitHub Pages
+- [x] **Stickler's site on this server** (`golive-6`), instead of GitHub Pages
 
 The full plan is in [`tasks/todo.md`](tasks/todo.md).
 
