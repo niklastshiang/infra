@@ -434,7 +434,8 @@ Comments say why, in English. Commit messages in English.
 | Level | What | Tier |
 |---|---|---|
 | Lint | ruff, ansible-lint (profile `production`), the floor guard | fast, task, full |
-| Unit | pytest for the Python in `scripts/`, 95 % line coverage | task, full |
+| Unit | pytest for the Python in `scripts/`, 85 % line coverage (ADR 0012) | task, full |
+| Mutation | mutmut over the Python in `scripts/`: the tests catch 95 % of the mutants (ADR 0012) | full |
 | Syntax | `ansible-playbook --syntax-check site.yml` | task, full |
 | Machine | The command runs twice against a fresh Rocky Linux 10.3 machine: the first run ends green, the second changes nothing, the audit passes, and a fixture site uploaded through its deploy account is served with the right headers, redirects and error pages | full |
 

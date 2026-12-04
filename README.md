@@ -187,7 +187,8 @@ every decision: the ADRs, the exceptions to the CIS benchmark, which provider.
 
 - **Specification first, then code.** What gets built is in [`SPEC.md`](SPEC.md), the plan in
   [`tasks/`](tasks/), every decision in [`docs/adr/`](docs/adr/).
-- **Tests first** and a minimum coverage of 95%.
+- **Tests first** and a minimum coverage of 85%; a mutation run shows what the tests
+  check, and they have to catch 95% of the mutants.
 - **A floor guard checks every diff.** It triggers when checks are silenced, tests are skipped or
   limits are lowered. Such a commit is blocked, see [`CONSTRAINTS.md`](CONSTRAINTS.md).
 - **The machine test.** Nothing counts as working until a fresh machine has run the command twice

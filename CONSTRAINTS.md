@@ -25,7 +25,8 @@ Checked by `uv run --locked python scripts/floor_guard.py` (diff-based, exit 0 c
 | Floor | Zero floor violations in the diff | `uv run --locked python scripts/floor_guard.py` (CI: `--base` = the state before the push) | fast, task, full |
 | Syntax | The playbook parses | `uv run --locked ansible-playbook --syntax-check site.yml` | task, full |
 | Tests | All tests pass | `uv run --locked pytest -q` | task, full |
-| Coverage | Line coverage >= 95 % of the Python in `scripts/` | `uv run --locked pytest -q --cov --cov-fail-under=95` | task, full |
+| Coverage | Line coverage >= 85 % of the Python in `scripts/` | `uv run --locked pytest -q --cov --cov-fail-under=85` | task, full |
+| Mutation | The tests catch >= 95 % of the mutants of the Python in `scripts/` (a failing test or the time limit) | `uv run --locked mutmut run`, then `scripts/mutation_gate.py --min 95` | full |
 | Version | The version is an integer and the same everywhere it appears | a test in the suite | task, full |
 | Machine | Against a fresh Rocky Linux 10.3 machine (ADR 0009) the command ends without a failure, and a second run changes nothing | `scripts/vm.sh run` | full |
 | CIS | No rule of CIS Level 2 Server fails outside `hardening/exceptions.yml` (six rules, approved on 2026-11-27, and a seventh for Rocky Linux, approved on 2026-11-28) | the command itself (`roles/hardening`), in the machine test | full |
@@ -35,7 +36,8 @@ Checked by `uv run --locked python scripts/floor_guard.py` (diff-based, exit 0 c
 | Secrets | No secrets anywhere in the git history | `gitleaks git . --redact --no-banner` | full (CI) |
 
 Reasons:
-- **Coverage 95 %** (2026-11-26): the owner's number, the one Stickler stands at (ADR 0007). Ansible has no line coverage; the roles are checked by lint, the syntax check and the machine test.
+- **Coverage 85 %** (2026-12-04, ADR 0012): the owner's number, lowered from the 95 % of ADR 0007 after the first mutation run: a net against a script without tests, while the mutation run shows what the tests check. Ansible has no line coverage; the roles are checked by lint, the syntax check and the machine test.
+- **Mutation 95 %** (2026-12-04, ADR 0012): where the tests stood after the survivors of the first run were worked through; the owner made it blocking the same day. The mutants left change a help text, a message's wording, a timeout or an encoding's spelling.
 - **Violations block:** `.githooks/pre-commit` runs `scripts/check.sh task`; a red check prevents the commit. CI runs `scripts/check.sh full` on every push and pull request.
 - **Time budget:** `fast` < 20 s, `task` < 60 s.
 

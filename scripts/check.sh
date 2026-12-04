@@ -37,12 +37,17 @@ fast() {
 
 task() {
   uv run --locked ansible-playbook --syntax-check site.yml watch.yml
-  uv run --locked pytest -q --cov --cov-fail-under=95
+  uv run --locked pytest -q --cov --cov-fail-under=85
 }
 
 full() {
   # The machine test: the command twice against a fresh Rocky Linux machine (ADR 0007 to 0010).
   scripts/vm.sh run
+  # The mutation run: the tests have to catch the changed scripts, not only run them (ADR 0012).
+  rm -rf mutants
+  uv run --locked mutmut run > /dev/null
+  uv run --locked mutmut export-cicd-stats > /dev/null
+  uv run --locked python scripts/mutation_gate.py --min 95
   if [[ -n "${BASE:-}" && "$BASE" != 0000000000000000000000000000000000000000 ]]; then
     "${floor_guard[@]}" --base "$BASE"
   fi

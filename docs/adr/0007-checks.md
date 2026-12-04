@@ -1,7 +1,8 @@
 # ADR 0007: Checks and coverage
 
 - Status: accepted; the machine test runs Rocky Linux 10.3 since
-  [ADR 0009](0009-test-machine-rocky.md) and [ADR 0010](0010-rocky-only.md)
+  [ADR 0009](0009-test-machine-rocky.md) and [ADR 0010](0010-rocky-only.md);
+  the coverage number is 85 % since [ADR 0012](0012-coverage-and-mutation.md)
 - Confirmed: by the owner on 2026-12-01, after the real server met it (checkpoint harness)
 - Date: 2026-11-26
 - Decided by: owner
