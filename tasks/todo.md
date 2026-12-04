@@ -546,10 +546,12 @@ files, M three to five.
     and the 404 answer with the site's headers.
   - Done (2026-12-04): the owner switched GitHub Pages off and `claude/site-own-server` is in
     the Stickler repository's `main`. GitHub's API answers 404 for the repository's Pages
-    site; the old URL `niklastshiang.github.io/stickler/` answers 404 for a path GitHub's CDN
-    had not stored (`/index.html`), and for `/` the stored 301 to https://stickler.tshia.ng/
-    until it runs out (ten minutes). `watch.yml`, run by hand without Telegram: `site_check.py`
-    passes for tshia.ng and stickler.tshia.ng.
+    site; the old URL `niklastshiang.github.io/stickler` answers 404 without the slash and for
+    `/index.html`, `/site.js` and `/404.html`. Only `/stickler/` still answered from the
+    CDN's store (Frankfurt, thirteen minutes old, no `Cache-Control`, so how long it stays is
+    not known) with the 301 to https://stickler.tshia.ng/ that Pages sent while the custom
+    domain was set. `watch.yml`, run by hand without Telegram: `site_check.py` passes for
+    tshia.ng and stickler.tshia.ng.
 
 - [ ] **golive-7: DNSSEC for tshia.ng** (the owner, 2026-12-01; waiting for a registrar)
   - State (2026-12-01): the .ng zone is signed (DS for `ng.` in the root zone); tshia.ng is not
