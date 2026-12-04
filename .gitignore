@@ -6,6 +6,8 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
+mutants/
+.hypothesis/
 
 # Reports of scans against a server
 reports/

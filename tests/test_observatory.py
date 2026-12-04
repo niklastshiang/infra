@@ -10,7 +10,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("observatory", ROOT / "scripts" / "observatory.py")
+POLL = 0.01  # seconds; shutdown() waits for the server's next poll, half a second by default
+_spec = importlib.util.spec_from_file_location(
+    "scripts.observatory", ROOT / "scripts" / "observatory.py"
+)
 assert _spec and _spec.loader
 observatory = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(observatory)
@@ -48,7 +51,7 @@ def observatory_api():
             self.answer("analyze")
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(POLL,), daemon=True).start()
     box["api"] = f"http://127.0.0.1:{server.server_address[1]}"
     yield box
     server.shutdown()
@@ -106,23 +109,64 @@ def test_want_sets_the_bar(run, observatory_api):
 
 
 @pytest.mark.parametrize(
-    "answer",
+    ("answer", "why"),
     [
-        (200, b"not json"),
-        (200, ["a list"]),
-        (200, {"grade": "A+"}),
-        (200, scan(grade="Z")),
-        (200, scan(score="high")),
-        (200, scan(details_url=None)),
-        (422, {"error": "invalid-hostname-lookup", "message": "cannot be resolved"}),
+        ((200, b"not json"), ""),
+        ((200, ["a list"]), "the answer is not a JSON object"),
+        ((200, {"grade": "A+"}), "score"),
+        ((200, scan(grade="Z")), "grade or score is not what the API documents"),
+        ((200, scan(score="high")), "grade or score is not what the API documents"),
+        ((200, scan(details_url=None)), "details_url is not a string"),
+        (
+            (422, {"error": "invalid-hostname-lookup", "message": "cannot be resolved"}),
+            "the API answered status 422",
+        ),
     ],
 )
-def test_a_bad_answer_is_exit_2(run, observatory_api, capsys, answer):
+def test_a_bad_answer_is_exit_2(run, observatory_api, capsys, answer, why):
     observatory_api["scan"] = answer
     assert run() == 2
-    assert "could not be done" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "could not be done" in err
+    assert why in err
+
+
+def test_an_unknown_grade_as_the_bar_is_refused(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["observatory.py", "site.test", "--want", "Z"])
+    monkeypatch.setattr(observatory, "request", lambda *args: pytest.fail("no scan wanted"))
+    with pytest.raises(SystemExit) as exit_info:
+        observatory.main()
+    assert exit_info.value.code == 2
+
+
+def test_mozilla_is_the_default_address(monkeypatch):
+    seen = []
+
+    def fake(method, url):
+        seen.append(url)
+        raise ValueError("stop")
+
+    monkeypatch.setattr(observatory, "request", fake)
+    monkeypatch.setattr(sys, "argv", ["observatory.py", "site.test"])
+    with pytest.raises(SystemExit):
+        observatory.main()
+    assert seen == ["https://observatory-api.mdn.mozilla.net/api/v2/scan?host=site.test"]
 
 
 def test_an_unreachable_api_is_exit_2(run, capsys):
     assert run(api="http://127.0.0.1:1") == 2  # nothing listens there
     assert "could not be done" in capsys.readouterr().err
+
+
+def test_trailing_slashes_of_the_api_address_are_dropped(monkeypatch):
+    seen = []
+
+    def fake(method, url):
+        seen.append((method, url))
+        raise ValueError("stop")
+
+    monkeypatch.setattr(observatory, "request", fake)
+    monkeypatch.setattr(sys, "argv", ["observatory.py", "site.test", "--api", "http://hostX//"])
+    with pytest.raises(SystemExit):
+        observatory.main()
+    assert seen == [("POST", "http://hostX/api/v2/scan?host=site.test")]

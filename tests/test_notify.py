@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("notify", ROOT / "scripts" / "notify.py")
+POLL = 0.01  # seconds; shutdown() waits for the server's next poll, half a second by default
+_spec = importlib.util.spec_from_file_location("scripts.notify", ROOT / "scripts" / "notify.py")
 assert _spec and _spec.loader
 notify = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(notify)
@@ -40,7 +41,7 @@ def telegram():
             self.wfile.write(b"{}")
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(POLL,), daemon=True).start()
     box["api"] = f"http://127.0.0.1:{server.server_address[1]}"
     yield box
     server.shutdown()
@@ -116,8 +117,9 @@ def test_a_problem_that_is_over_is_one_more_message(run, telegram):
     assert len(telegram["sent"]) == 2
 
 
-def test_each_problem_has_its_own_messages(run, telegram):
+def test_each_problem_has_its_own_messages(run, telegram, capsys):
     run("a", "b")
+    assert capsys.readouterr().out == "notify: 2 problem(s) now, 2 reported\n"
     run("b", "c")
     assert [parts(t)[1] for t in texts(telegram)] == [
         "site.test: a",
@@ -138,6 +140,9 @@ def test_a_message_that_could_not_be_sent_is_tried_again(run, telegram, capsys):
     assert run("a") == 1
     assert "could not be sent (status 500)" in capsys.readouterr().err
     assert json.loads(run.state.read_text()) == []
+    telegram["status"] = 201  # anything but 200 is a failure
+    assert run("a") == 1
+    assert "could not be sent (status 201)" in capsys.readouterr().err
     telegram["status"] = 200
     assert run("a") == 0
     assert parts(texts(telegram)[-1])[1] == "site.test: a"
@@ -181,3 +186,86 @@ def test_an_unreadable_state_counts_as_nothing_reported(run, telegram, content):
     assert run("a") == 0
     assert [parts(t)[1] for t in texts(telegram)] == ["site.test: a"]
     assert json.loads(run.state.read_text()) == ["a"]
+
+
+def test_the_state_file_has_a_fixed_layout_and_a_nested_folder_is_made(tmp_path):
+    path = tmp_path / "a" / "b" / "state.json"
+    notify.write_state(path, ["one", "two"])
+    assert path.read_text() == '[\n "one",\n "two"\n]\n'
+    assert sorted(p.name for p in path.parent.iterdir()) == ["state.json"]
+
+
+def test_the_state_is_written_beside_the_file_and_moved_in_one_step(tmp_path, monkeypatch):
+    moved = []
+    original = Path.replace
+
+    def spy(self, target):
+        moved.append((self.name, Path(target).name))
+        return original(self, target)
+
+    monkeypatch.setattr(Path, "replace", spy)
+    notify.write_state(tmp_path / "state.json", ["a"])
+    assert moved == [("state.json.part", "state.json")]
+
+
+def test_send_names_the_reason_of_a_refused_connection():
+    assert notify.send("http://127.0.0.1:1", TOKEN, CHAT, "x") == "ConnectionRefusedError"
+
+
+def test_send_names_the_class_of_an_error_without_a_reason(monkeypatch):
+    def broken(*args, **kwargs):
+        raise OSError("disk on fire")
+
+    monkeypatch.setattr(notify.urllib.request, "urlopen", broken)
+    assert notify.send("http://x.test", TOKEN, CHAT, "x") == "OSError"
+
+
+def test_send_gives_a_text_reason_as_it_is(monkeypatch):
+    def broken(*args, **kwargs):
+        raise notify.urllib.error.URLError("name not known")
+
+    monkeypatch.setattr(notify.urllib.request, "urlopen", broken)
+    assert notify.send("http://x.test", TOKEN, CHAT, "x") == "name not known"
+
+
+def test_without_the_chat_the_script_cannot_run_and_says_so(monkeypatch, capsys, tmp_path):
+    state = tmp_path / "state.json"
+    monkeypatch.setattr(sys, "stdin", io.StringIO("a\n"))
+    monkeypatch.setattr(sys, "argv", ["notify.py", "--name", "x", "--state", str(state)])
+    monkeypatch.setattr(notify, "send", lambda *args: pytest.fail("nothing may be sent"))
+    monkeypatch.setenv("TELEGRAM_TOKEN", TOKEN)
+    monkeypatch.delenv("TELEGRAM_CHAT", raising=False)
+    with pytest.raises(SystemExit) as exit_info:
+        notify.main()
+    out = capsys.readouterr()
+    assert exit_info.value.code == 2
+    assert "TELEGRAM_TOKEN and TELEGRAM_CHAT must be set" in out.err
+    assert out.out == ""
+    assert not state.exists()
+
+
+@pytest.mark.parametrize("missing", ["--name", "--state"])
+def test_name_and_state_are_required(monkeypatch, tmp_path, missing):
+    argv = {"--name": "x", "--state": str(tmp_path / "s.json")}
+    del argv[missing]
+    flat = [item for pair in argv.items() for item in pair]
+    monkeypatch.setattr(sys, "argv", ["notify.py", *flat])
+    monkeypatch.setenv("TELEGRAM_TOKEN", TOKEN)
+    monkeypatch.setenv("TELEGRAM_CHAT", CHAT)
+    with pytest.raises(SystemExit) as exit_info:
+        notify.main()
+    assert exit_info.value.code == 2
+
+
+def test_telegram_is_the_default_address(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(notify, "send", lambda api, *rest: seen.append(api))
+    monkeypatch.setenv("TELEGRAM_TOKEN", TOKEN)
+    monkeypatch.setenv("TELEGRAM_CHAT", CHAT)
+    monkeypatch.setattr(sys, "stdin", io.StringIO("a\n"))
+    monkeypatch.setattr(
+        sys, "argv", ["notify.py", "--name", "x", "--state", str(tmp_path / "s.json")]
+    )
+    with pytest.raises(SystemExit):
+        notify.main()
+    assert seen == ["https://api.telegram.org"]

@@ -7,7 +7,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("run_result", ROOT / "scripts" / "run_result.py")
+_spec = importlib.util.spec_from_file_location(
+    "scripts.run_result", ROOT / "scripts" / "run_result.py"
+)
 assert _spec and _spec.loader
 run_result = importlib.util.module_from_spec(_spec)
 sys.modules["run_result"] = run_result  # needed for @dataclass
@@ -104,3 +106,20 @@ def test_the_command_needs_to_know_which_run_it_reads(tmp_path, monkeypatch):
     path = tmp_path / "x.log"
     path.write_text(log(host()))
     assert run_main(monkeypatch, str(path)) == 2
+
+
+def test_only_the_last_recap_counts_and_what_is_before_it_is_ignored():
+    text = (
+        host("old", ok=1, failed=1) + "\n"
+        + RECAP + host("first") + "\n\n"
+        + "TASK [again] ***\n"
+        + RECAP + host("last", ok=9) + "\n"
+    )  # fmt: skip
+    assert [(h.name, h.ok) for h in run_result.parse(text)] == [("last", 9)]
+
+
+def test_the_command_reads_a_log_with_bytes_that_are_not_utf8(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "second.log"
+    path.write_bytes(b"TASK [caf\xe9] ***\n\xff\n" + (RECAP + host()).encode() + b"\n")
+    assert run_main(monkeypatch, "--second", str(path)) == 0
+    assert "vm: ok=3 changed=0" in capsys.readouterr().out

@@ -12,6 +12,8 @@ requires-python = ">=3.13,<3.16" # what ansible-core 2.22 supports on the contro
 dev = [
     "ansible-core==2.22.0",
     "ansible-lint==26.11.1",
+    "hypothesis==6.170.28",
+    "mutmut==3.10.0",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
     "ruff==0.17.6",
@@ -44,3 +46,17 @@ omit = ["scripts/ai_usage.py", "scripts/badges.py"]
 
 [tool.coverage.report]
 show_missing = true
+
+# Mutation testing: `uv run --locked mutmut run`, about two minutes, so it runs in the tier
+# `full` only (scripts/check.sh, ADR 0012). It works on a copy in mutants/, which needs the files the tests read.
+[tool.mutmut]
+source_paths = [
+    "scripts/floor_guard.py",
+    "scripts/mutation_gate.py",
+    "scripts/notify.py",
+    "scripts/observatory.py",
+    "scripts/run_result.py",
+    "scripts/site_check.py",
+]
+pytest_add_cli_args_test_selection = ["tests/"]
+also_copy = ["site.yml", "watch.yml", "inventory", "roles", "ansible.cfg", "pyproject.toml", "uv.lock"]
