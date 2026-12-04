@@ -54,3 +54,16 @@ sites:
     error_pages:
       - { path: /, page: /404.html }
     short_cache: ["/fonts/*"]
+
+  - domain: saeksiboii.tshia.ng
+    # The public half of the deploy key (docs/runbook.md, "Adding a site"); not a secret.
+    deploy_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHDgzD56OwOuFq5rn1EvpaNe5ubyzXQZsFgsyCT1B6g8 deploy-saeksiboii.tshia.ng"
+    # tshia.ng already says includeSubDomains, as for stickler.tshia.ng.
+    hsts: full
+    # The demo of the Hugo theme säksiboii, the design of tshia.ng: no script, so the default
+    # policy. English at the root, German under /de/, a 404 page for each.
+    error_pages:
+      - { path: /de/, page: /de/404.html }
+      - { path: /, page: /404.html }
+    immutable: ["/css/site.min.*.css", "/counter.min.*.svg", "*_hu_*"]
+    short_cache: ["/fonts/*"]

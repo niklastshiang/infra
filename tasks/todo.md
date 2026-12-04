@@ -553,6 +553,30 @@ files, M three to five.
     domain was set. `watch.yml`, run by hand without Telegram: `site_check.py` passes for
     tshia.ng and stickler.tshia.ng.
 
+- [ ] **golive-8: The demo of the theme säksiboii on this server** (the owner, 2026-12-04)
+  - Acceptance: `saeksiboii.tshia.ng` is an entry in `sites.yml` with its own deploy key; the
+    theme repository's workflow uploads the built demo instead of publishing it to GitHub
+    Pages; the demo is built for the root of its own domain, not for `/saeksiboii/`; the
+    theme's release 3 names the new address; then GitHub Pages is switched off.
+  - Verify: `site_check.py` for https://saeksiboii.tshia.ng; the pages, the stylesheet, a
+    font and both 404 pages answer with the site's headers.
+  - Files: `inventory/group_vars/webservers/sites.yml`; in the theme's repository
+    `exampleSite/hugo.toml`, `theme.toml`, `README.md`, `scripts/`, `.htmltest.yml`,
+    `.github/workflows/theme.yml`
+  - Size: M · Depends on: golive-6 · Needs from the owner: the DNS record, the run, the
+    deploy secrets in the theme's repository, switching Pages off
+  - State (2026-12-04): the owner set the CNAME `saeksiboii` to `tshia.ng` (both name servers
+    answer with it). The entry is in `sites.yml`; the owner's two runs: `changed=10`, then
+    `changed=0`, both without a failure, and https://saeksiboii.tshia.ng/ answers with its
+    certificate, the site's headers and 404 until the first upload. The key pair is in `~/.ssh/deploy-saeksiboii.tshia.ng`.
+    The theme repository's branch `claude/demo-own-server` (6c09491) builds the demo for the
+    new address and replaces the Pages jobs with an upload job, off until `DEPLOY_ENABLED`
+    is `true`; `scripts/check` passes and still builds below a subpath, for a made-up
+    address.
+  - Open: the deploy secrets `DEPLOY_KNOWN_HOSTS` and `DEPLOY_ENABLED`; the branch
+    into the theme's `main` (its first push uploads the demo); `site_check.py`; release 3 of
+    the theme; Pages off.
+
 - [ ] **golive-7: DNSSEC for tshia.ng** (the owner, 2026-12-01; waiting for a registrar)
   - State (2026-12-01): the .ng zone is signed (DS for `ng.` in the root zone); tshia.ng is not
     (registry RDAP: registrar HostAfrica, `delegationSigned: false`; DNS on HostAfrica's
