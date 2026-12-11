@@ -66,3 +66,11 @@ All read on 2026-11-26.
 - https://github.com/caddyserver/caddy/releases/tag/v2.11.9
 - https://copr.fedorainfracloud.org/api_3/monitor?ownername=@caddy&projectname=caddy
 - https://packages.fedoraproject.org/pkgs/caddy/caddy/
+
+## Update 2026-12-11: uv as a minimum
+
+Homebrew updates uv on the owner's computer on its own, and the exact `required-version` stopped
+every command twice (2026-12-02, 2026-12-11) until the pin followed. The owner, on 2026-12-11:
+an update of uv must not block. `required-version` is now a minimum (`>=0.13.14`); a newer uv
+on the computer just runs. CI keeps one exact version, so its runs stay reproducible; it is
+raised as before, in a commit of its own.

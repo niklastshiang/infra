@@ -22,7 +22,7 @@ dev = [
 
 [tool.uv]
 package = false # nothing to install: the repository is run, not imported
-required-version = "==0.13.14"
+required-version = ">=0.13.14" # a minimum, so that an update of uv blocks nothing (owner, 2026-12-11; ADR 0003)
 
 [tool.ruff]
 line-length = 100
