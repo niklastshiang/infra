@@ -654,3 +654,20 @@ files, M three to five.
   A+ score 140 again today, securityheaders.com A+ by the owner on 2026-11-29, headers only
   added since; 8 golive-4; 9 golive-2 to golive-4; 10 CI green, tag `1`, README origin)
 - [x] Release 1 approved by the owner (2026-12-01)
+
+## After V1: `taaada` (2026-12-11)
+
+The relay service of the owner's project Taaada; what it must do is in Taaada's
+`SPEC-rollout.md` (approved by the owner on 2026-12-11), summarised in SPEC.md, `taaada`.
+
+- [ ] **taaada-1: The role** (M): `roles/taaada` as SPEC.md `taaada` says; the release and its
+  two sums as role defaults, waiting for Taaada's release 2 (the first with a wheel); the
+  secrets from `~/.config/infra/secrets.yml` as `taaada_*` keys, as `watch` reads its own.
+  Every file it writes passes the hardening's values from the start (CLAUDE.md).
+  - Verify: the machine test (`scripts/vm.sh run`): without secrets installed and off; with
+    dummy secrets and the switch on, active as `taaada`, writes only `/var/lib/taaada`,
+    `/etc/taaada/env` 0600 root; a wrong sum stops the run first; `systemd-analyze security`
+    "OK" or better; the CIS scan as green as before; the second run changes nothing.
+- [ ] **taaada-2: Turning it on** (the owner, on the real server): the secrets, the command,
+  `systemctl start taaada-dry-run` and its journal, the switch on, the command again, one real
+  post on both networks.

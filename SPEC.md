@@ -50,7 +50,7 @@ checksum.
 
 ## Modules
 
-One spec, eight modules. A task is named by its module and a number (`web-3`).
+One spec, nine modules. A task is named by its module and a number (`web-3`).
 
 | Module | Responsibility | Depends on |
 |---|---|---|
@@ -62,8 +62,10 @@ One spec, eight modules. A task is named by its module and a number (`web-3`).
 | `audit` | The checks after every run: CIS scan, ssh-audit, Lynis, the HTTP and TLS checks | web, hardening |
 | `watch` | Messages about outages, certificates and the server's state | web |
 | `golive` | The runbook, the first real server, tshia.ng online, release 1 | all |
+| `taaada` | The relay service of the owner's project Taaada (added 2026-12-11, see its section) | base, hardening, watch |
 
-Build order: harness → base → web → deploy → hardening → audit → watch → golive.
+Build order: harness → base → web → deploy → hardening → audit → watch → golive; then
+`taaada` (2026-12-11).
 
 ## What the server does
 
@@ -361,18 +363,43 @@ and the problem exactly, `<name>: <problem>` or `<name>, wieder gut: <problem>` 
 owner on 2026-11-29). The bot's token and the chat id are secrets (see below). GitHub's own mail about a
 failed scheduled workflow is the fallback when Telegram itself fails.
 
+### taaada
+
+Added after V1, with the owner's word on 2026-12-11. It is the first service on this server
+that is not a static site and the first that holds credentials of other services; the intent's
+"nothing that is not static" is widened for this one service and no other. What the role does
+is specified in the Taaada repository, `SPEC-rollout.md` (approved by the owner on
+2026-12-11); this section is its summary and wins nowhere over it.
+
+- It installs one named release of Taaada: Rocky Linux's `python3.14`, a system user
+  `taaada` without login or home, the release's wheel and `requirements.txt` checked against
+  SHA-256 sums written here, in a virtual environment `/opt/taaada/<release>` with
+  `/opt/taaada/current` pointing to it.
+- `taaada.service` runs `taaada relay` as `taaada`, its state in `/var/lib/taaada`, with the
+  systemd limits of SPEC-rollout; `systemd-analyze security` rates it "OK" or better.
+  `taaada-dry-run.service` runs the dry run once, on demand.
+- It opens no port; it needs outbound HTTPS to Telegram, Mastodon and Bluesky only.
+- A switch `taaada_enabled`, off by default: off, everything is installed and the service does
+  not run. Without the `taaada_*` secrets it stays off whatever the switch says, and the run says
+  so, as the watcher does.
+- The watcher's existing check for failed units covers the service.
+- A new release is three values here (the release and two sums) and a run of the command.
+
 ### Secrets
 
-The repository holds none. V1 has three kinds.
+The repository holds none. V1 has three kinds; `taaada` adds a fourth.
 
 | Secret | Lives |
 |---|---|
 | The admin's password | in the owner's head or password manager; typed at each run |
 | The Telegram bot's token and the chat id | `~/.config/infra/secrets.yml` on the owner's computer (mode 600), read by the command; on the server in a file only root can read; as secrets of this repository for the outside watcher |
 | Each site's private deploy key | as a secret of the site's repository, nowhere else |
+| Taaada's credentials: the bot token of `@taaada_bot`, the owner's Telegram id, the Mastodon token, the Bluesky app password | `~/.config/infra/secrets.yml` as `taaada_*` keys; on the server in `/etc/taaada/env` (root, 0600), read by systemd |
 
 Nothing needs a backup: the sites come from their repositories, the certificates are issued
-again, and the configuration is this repository.
+again, and the configuration is this repository. Taaada's state file neither: without it the
+relay starts afresh, and Telegram hands over again what it has not confirmed; a post that
+was half relayed at that moment may appear twice on Mastodon.
 
 ## Commands
 
