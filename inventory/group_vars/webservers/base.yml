@@ -4,3 +4,6 @@
 base_admin_user: phantomias
 base_admin_keys:
   - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHUHYVywxji7gaRGx0/Q3iPoZjb475yLKJTur4F4qGBy phantomias
+
+# Taaada relay on (owner, 2026-12-11; infra runbook, section 12).
+taaada_enabled: true
