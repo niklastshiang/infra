@@ -22,7 +22,7 @@ dev = [
 
 [tool.uv]
 package = false # nothing to install: the repository is run, not imported
-required-version = "==0.13.12"
+required-version = "==0.13.14"
 
 [tool.ruff]
 line-length = 100
