@@ -161,6 +161,97 @@ must "a browser over HTTP on / is still sent to HTTPS" grep -qix 'location: http
 must "curl over HTTP on another path is still sent to HTTPS" grep -qix 'location: https://site.test/jetzt/' <<< "$(ask http site.test /jetzt/)"
 must "curl over HTTP on /en/, without its text, is sent to HTTPS" grep -qix 'location: https://site.test/en/' <<< "$(ask http site.test /en/)"
 
+# taaada: the relay service (SPEC.md "taaada", SPEC-rollout.md of the Taaada repository). The
+# two runs above had no taaada_* secrets: everything installed, the service off, and the run
+# said so. The runs below use made-up secrets (the machine lives for one test). The relay's
+# Telegram address cannot be changed, so with them it polls the real Telegram, is refused and
+# logs "poll failed" every few seconds: running and observable, and harmless.
+eventually() { # eventually <command>…: for up to two minutes
+  local _
+  for _ in $(seq 1 40); do
+    "$@" > /dev/null 2>&1 && return 0
+    sleep 3
+  done
+  return 1
+}
+must "the run said that the service stays off without the secrets" grep -q "The relay is installed but stays off: there is no" "$run/first.log"
+must "the release is installed in its own virtual environment" says "/opt/taaada/2" "readlink /opt/taaada/current"
+must "the installed program is the release" as_root "/opt/taaada/current/bin/taaada --version | grep -qw 2"
+must "the system user has no login shell" says "/usr/sbin/nologin" "getent passwd taaada | cut -d: -f7"
+must "the system user has no home" as_root "test ! -e /home/taaada && test ! -e /nonexistent"
+must "the downloads are root's" says "root root" "stat -c '%U %G' /var/cache/taaada/2/requirements.txt"
+must "the unit exists and does not run without the secrets" as_root "systemctl cat taaada.service > /dev/null && ! systemctl is-active -q taaada.service && ! systemctl is-enabled -q taaada.service"
+must "there is no environment file without the secrets" as_root "test ! -e /etc/taaada/env"
+must "the dry-run unit exists and cannot be enabled, it is started by hand" as_root "systemctl cat taaada-dry-run.service | grep -q 'relay --dry-run'"
+must "and nothing starts it" says "static" "systemctl is-enabled taaada-dry-run.service"
+
+taaada_secrets="$PWD/$run/taaada-secrets.yml"
+(
+  umask 077
+  printf 'taaada_telegram_token: "123456:only-for-the-test-machine"\ntaaada_owner_id: "123456789"\ntaaada_mastodon_token: only-for-the-test-machine\ntaaada_bluesky_app_password: aaaa-bbbb-cccc-dddd\n' > "$taaada_secrets"
+)
+# A run of the role alone: the earlier roles have had their two runs, a whole run lasts ten
+# minutes. The runs that matter for the scans (the first with the secrets) are whole.
+# The first play, which finds out how to log in, is skipped with every task but the role's, so
+# what it would set is given as host variables (extra variables would reach localhost too).
+cat > "$run/from-taaada.yml" <<LOGIN
+---
+webservers:
+  hosts:
+    $name:
+      ansible_user: $admin
+      ansible_become: true
+      ansible_become_password: $password
+LOGIN
+from_taaada=(--tags taaada -i "$run/from-taaada.yml")
+wrong_sum() { # a wheel whose sum does not match, with every path new: nothing may be written
+  play -e "taaada_wheel_sha256=$(printf '0%.0s' {1..64})" -e taaada_download_dir=/var/cache/taaada-wrong \
+    -e taaada_dir=/opt/taaada-wrong "${from_taaada[@]}" > "$run/taaada-wrong.log" 2>&1
+}
+must_not "a wheel with a wrong sum stops the run" wrong_sum
+must "and it is the sum that stops it" grep -qi 'checksum' "$run/taaada-wrong.log"
+must "nothing was installed or written on the way" as_root "test ! -e /opt/taaada-wrong && ! ls /var/cache/taaada-wrong/*/*.whl"
+must "the earlier release still stands" says "/opt/taaada/2" "readlink /opt/taaada/current"
+
+taaada_on() { # the command with the secrets file and the switch on, as the owner would run it
+  play -e "taaada_secrets_file=$taaada_secrets" -e taaada_enabled=true "$@"
+}
+echo "vm.sh: the whole run with the secrets and the switch on" >&2
+taaada_on | tee "$run/taaada-on.log"
+uv run --locked python scripts/run_result.py --first "$run/taaada-on.log"
+echo "vm.sh: the same run again, from the role on" >&2
+taaada_on "${from_taaada[@]}" | tee "$run/taaada-again.log"
+uv run --locked python scripts/run_result.py --second "$run/taaada-again.log"
+must "no secret reaches the runs' output" test -z "$(grep -l 'only-for-the-test-machine\|aaaa-bbbb' "$run"/taaada-*.log || true)"
+must "the service runs and starts with the server" as_root "systemctl is-active -q taaada.service && systemctl is-enabled -q taaada.service"
+taaada_pid='$(systemctl show -p MainPID --value taaada.service)'
+must "the service runs as taaada" says "taaada" "ps -o user= -p $taaada_pid"
+must "only root reads the environment file" says "600 root:root" "stat -c '%a %U:%G' /etc/taaada/env"
+must "the environment file holds the settings" as_root "grep -qx 'TAAADA_STATE=/var/lib/taaada/state.json' /etc/taaada/env && grep -qx 'TELEGRAM_CHANNEL=@tshia_ng' /etc/taaada/env && grep -qx 'MASTODON_URL=https://mastodon.social' /etc/taaada/env && grep -qx 'BLUESKY_HANDLE=niklastshiang.bsky.social' /etc/taaada/env"
+must "the state directory belongs to taaada alone" says "700 taaada" "stat -c '%a %U' /var/lib/taaada"
+must "the service writes its state directory" as_root "nsenter -t $taaada_pid -m sh -c 'touch /var/lib/taaada/probe && rm /var/lib/taaada/probe'"
+for path in /etc /usr /opt/taaada /var/lib/infra /root; do
+  must_not "the service cannot write $path" as_root "nsenter -t $taaada_pid -m touch $path/probe"
+done
+must "the service really tries Telegram, under its limits" eventually as_root "journalctl -u taaada.service --no-pager | grep -q 'poll failed'"
+for limit in ProtectSystem=strict ProtectHome=yes PrivateTmp=yes PrivateDevices=yes NoNewPrivileges=yes \
+  ProtectKernelTunables=yes ProtectKernelModules=yes ProtectKernelLogs=yes ProtectControlGroups=yes \
+  ProtectClock=yes ProtectHostname=yes RestrictNamespaces=yes RestrictRealtime=yes RestrictSUIDSGID=yes \
+  LockPersonality=yes MemoryDenyWriteExecute=yes SystemCallArchitectures=native UMask=0077 \
+  MemoryMax=268435456 "RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX" Restart=on-failure \
+  RestartUSec=30s "TimeoutStopUSec=1min 30s" CapabilityBoundingSet= AmbientCapabilities=; do
+  must "systemd holds the limit $limit" says "$limit" "systemctl show taaada.service -p ${limit%%=*}"
+done
+must "systemd-analyze rates the service OK or better" as_root "systemd-analyze security taaada.service 2>/dev/null | grep -Eq 'Overall exposure level for taaada.service: [0-4]\\.[0-9] (SAFE|OK)'"
+must "and the dry-run service as well" as_root "systemd-analyze security taaada-dry-run.service 2>/dev/null | grep -Eq 'Overall exposure level for taaada-dry-run.service: [0-4]\\.[0-9] (SAFE|OK)'"
+
+echo "vm.sh: the run with the secrets and the switch off, from the role on" >&2
+play -e "taaada_secrets_file=$taaada_secrets" "${from_taaada[@]}" | tee "$run/taaada-off.log"
+uv run --locked python scripts/run_result.py --first "$run/taaada-off.log"
+must "with the switch off the service is stopped and disabled" as_root "! systemctl is-active -q taaada.service && ! systemctl is-enabled -q taaada.service"
+must "the environment file stays" says "600 root:root" "stat -c '%a %U:%G' /etc/taaada/env"
+must "the run said that the switch is off" grep -q "The relay is installed but its switch is off" "$run/taaada-off.log"
+
 # hardening: CIS Level 2 Server
 exceptions="$(grep -c '^  - rule: ' hardening/exceptions.yml || true)"
 must "the last CIS scan found no failing rule" says "0" "grep -c '<result>fail</result>' /var/lib/infra/cis/results.xml"

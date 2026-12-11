@@ -1,0 +1,17 @@
+# Written by the infra repository (roles/taaada).
+[Unit]
+Description=Show what the relay would post, and post nothing (Taaada, SPEC.md "taaada")
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists={{ taaada_env_file }}
+
+# Started by hand: systemctl start taaada-dry-run, then journalctl -u taaada-dry-run. It is
+# never enabled.
+[Service]
+Type=oneshot
+User={{ taaada_user }}
+Group={{ taaada_user }}
+EnvironmentFile={{ taaada_env_file }}
+ExecStart={{ taaada_dir }}/current/bin/taaada relay --dry-run
+TimeoutStartSec=300
+{% include 'taaada-sandbox.conf.j2' %}

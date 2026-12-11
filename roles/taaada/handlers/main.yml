@@ -1,0 +1,12 @@
+---
+- name: Reload systemd for taaada
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+# A new release, new settings or new secrets take effect on a restart; a service that is off
+# stays off.
+- name: Restart taaada
+  ansible.builtin.systemd_service:
+    name: taaada.service
+    state: restarted
+  when: taaada_run | bool

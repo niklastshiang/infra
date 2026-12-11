@@ -1,0 +1,23 @@
+# Written by the infra repository (roles/taaada).
+[Unit]
+Description=Relay the owner's Telegram channel to Mastodon and Bluesky (Taaada, SPEC.md "taaada")
+After=network-online.target
+Wants=network-online.target
+# Without the settings and secrets the relay stays off (roles/taaada).
+ConditionPathExists={{ taaada_env_file }}
+
+[Service]
+User={{ taaada_user }}
+Group={{ taaada_user }}
+EnvironmentFile={{ taaada_env_file }}
+ExecStart={{ taaada_dir }}/current/bin/taaada relay
+StateDirectory=taaada
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=30
+# A long poll lasts up to 60 s; the relay finishes the step it is in.
+TimeoutStopSec=90
+{% include 'taaada-sandbox.conf.j2' %}
+
+[Install]
+WantedBy=multi-user.target

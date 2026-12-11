@@ -340,3 +340,37 @@ Two watchers send one message per new problem and one when it is over (SPEC, "wa
 In a private repository the hourly run uses Actions minutes: GitHub rounds every run up to a
 whole minute, so it is at least 720 a month, likely nearer 1,500, on top of the checks of every
 push. In a public repository it is free.
+
+## 12. Taaada, the relay
+
+The role `taaada` installs the relay of the owner's project Taaada (SPEC.md, "taaada"). It is
+installed on every run and runs only when its switch `taaada_enabled` is on and its four
+secrets are in `~/.config/infra/secrets.yml`. Without them the run says that the relay stays
+off.
+
+1. Add the four secrets to the secrets file, each typed hidden, nothing printed:
+
+   ```console
+   read -rs T1; read -rs T2; read -rs T3; read -rs T4
+   (umask 077; printf 'taaada_telegram_token: '"'"'%s'"'"'\ntaaada_owner_id: '"'"'%s'"'"'\ntaaada_mastodon_token: '"'"'%s'"'"'\ntaaada_bluesky_app_password: '"'"'%s'"'"'\n' "$T1" "$T2" "$T3" "$T4" >> ~/.config/infra/secrets.yml)
+   unset T1 T2 T3 T4
+   ```
+
+   They are the token of `@taaada_bot`, your Telegram user id, the Mastodon token of the
+   application "Taaada" and a Bluesky app password. On the server they end up in
+   `/etc/taaada/env`, which only root reads.
+2. Run the command (step 5) with the switch off, as it is by default.
+3. On the server, see what the relay would post, without posting anything:
+
+   ```console
+   sudo systemctl start taaada-dry-run
+   sudo journalctl -u taaada-dry-run --no-pager
+   ```
+
+4. Switch it on: `taaada_enabled: true` in `inventory/group_vars/webservers/base.yml`, then run the
+   command again.
+   `systemctl status taaada` shows it running; `journalctl -u taaada` shows what it does.
+
+A new release of Taaada is three values in `roles/taaada/defaults/main.yml` (the release and the
+sums of its wheel and `requirements.txt`) and a run of the command. Going back is the same with
+the earlier values.

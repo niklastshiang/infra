@@ -1,0 +1,35 @@
+---
+# The relay service of the owner's project Taaada (SPEC.md "taaada"; what it must do is the
+# Taaada repository's SPEC-rollout.md). One named release is installed; a new release is the
+# three values below and a run of the command, going back the same with the earlier values.
+#
+# Taaada release 2: https://github.com/niklastshiang/taaada/releases/tag/2, with the assets
+# taaada-2-py3-none-any.whl and requirements.txt (sums read on 2026-12-11).
+taaada_release: "2"
+taaada_wheel_sha256: a2d45604c9d59e0428334e8ebbb28dbb3d44e2f44043cb3b35822de9206c8653
+taaada_requirements_sha256: 38a26a61b25387e3b33ab69c6c6a720d3954aa72017b02b2745ed03b4c4df5f3
+taaada_release_url: "https://github.com/niklastshiang/taaada/releases/download/{{ taaada_release }}"
+
+# The switch. Off, everything is installed and the service does not run. Without the secrets
+# below it stays off whatever the switch says, and the run says so.
+taaada_enabled: false
+
+# The secrets come from ~/.config/infra/secrets.yml on the computer that runs the command (the
+# file the watcher reads; mode 600) as taaada_telegram_token (the bot @taaada_bot),
+# taaada_owner_id, taaada_mastodon_token and taaada_bluesky_app_password. Never written into
+# this repository.
+taaada_secrets_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/infra/secrets.yml"
+
+# Public settings.
+taaada_channel: "@tshia_ng"
+taaada_mastodon_url: https://mastodon.social
+taaada_bluesky_handle: niklastshiang.bsky.social
+
+# Where things live on the server.
+taaada_user: taaada
+taaada_python: python3.14
+taaada_dir: /opt/taaada
+taaada_download_dir: /var/cache/taaada
+taaada_env_dir: /etc/taaada
+taaada_env_file: /etc/taaada/env
+taaada_state_dir: /var/lib/taaada

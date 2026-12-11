@@ -12,6 +12,10 @@ telegram_token: only-for-the-test-machine
 telegram_chat: "1"
 watch_telegram_api: http://127.0.0.1:8099
 
+# Taaada's secrets are not the owner's either: the first runs have none, so the relay stays off
+# and the run says so. tests/vm/verify.sh makes a file of made-up secrets for the later runs.
+taaada_secrets_file: /nonexistent
+
 # Certificates from Caddy's own CA, so the test never asks Let's Encrypt.
 web_tls_internal: true
 

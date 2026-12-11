@@ -1,0 +1,183 @@
+---
+# The secrets are read on the computer that runs the command, never stored in this repository.
+- name: Find out whether the secrets are on this computer
+  ansible.builtin.stat:
+    path: "{{ taaada_secrets_file }}"
+  register: taaada_secrets
+  delegate_to: localhost
+  become: false
+  run_once: true
+
+- name: Only the owner can read the secrets
+  ansible.builtin.assert:
+    that: taaada_secrets.stat.mode in ['0600', '0400']
+    fail_msg: "{{ taaada_secrets_file }} must be readable by its owner only: chmod 600 it."
+    quiet: true
+  when: taaada_secrets.stat.exists
+
+- name: The secrets are read
+  ansible.builtin.include_vars:
+    file: "{{ taaada_secrets_file }}"
+  no_log: true
+  when: taaada_secrets.stat.exists
+
+- name: Find out whether every secret of the relay is there
+  ansible.builtin.set_fact:
+    taaada_has_secrets: >-
+      {{ [taaada_telegram_token | default(''), taaada_owner_id | default(''),
+          taaada_mastodon_token | default(''), taaada_bluesky_app_password | default('')]
+         | map('string') | map('length') | select('equalto', 0) | list | length == 0 }}
+  no_log: true
+
+- name: The service runs only when it is switched on and has every secret
+  ansible.builtin.set_fact:
+    taaada_run: "{{ taaada_enabled | bool and taaada_has_secrets | bool }}"
+
+# A file that does not match its sum stops the run here, before anything is installed.
+- name: The folders for the downloads exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ taaada_download_dir }}"
+    - "{{ taaada_download_dir }}/{{ taaada_release }}"
+
+- name: The release's wheel and its pinned dependencies are downloaded and checked
+  ansible.builtin.get_url:
+    url: "{{ taaada_release_url }}/{{ item.file }}"
+    dest: "{{ taaada_download_dir }}/{{ taaada_release }}/{{ item.file }}"
+    checksum: "sha256:{{ item.sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+    timeout: 60
+  loop:
+    - { file: "taaada-{{ taaada_release }}-py3-none-any.whl", sha256: "{{ taaada_wheel_sha256 }}" }
+    - { file: requirements.txt, sha256: "{{ taaada_requirements_sha256 }}" }
+  loop_control:
+    label: "{{ item.file }}"
+
+- name: Rocky Linux's Python 3.14 is installed
+  ansible.builtin.dnf:
+    name: "{{ taaada_python }}"
+    state: present
+
+- name: The service's own system user and group exist
+  ansible.builtin.group:
+    name: "{{ taaada_user }}"
+    system: true
+
+- name: The service's user has no login and no home
+  ansible.builtin.user:
+    name: "{{ taaada_user }}"
+    group: "{{ taaada_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: /nonexistent
+    create_home: false
+
+- name: The folders of the program and of the settings exist
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ taaada_dir }}", mode: "0755" }
+    - { path: "{{ taaada_env_dir }}", mode: "0750" }
+
+# The virtual environment is root's, readable by everyone, whatever the umask of the hardening.
+- name: The release's dependencies are installed, each checked against its hash
+  ansible.builtin.pip:
+    requirements: "{{ taaada_download_dir }}/{{ taaada_release }}/requirements.txt"
+    virtualenv: "{{ taaada_dir }}/{{ taaada_release }}"
+    virtualenv_command: "/usr/bin/{{ taaada_python }} -m venv"
+    extra_args: "--require-hashes --no-deps --only-binary=:all:"
+    umask: "0022"
+  notify: Restart taaada
+
+- name: The release's wheel is installed
+  ansible.builtin.pip:
+    name: "{{ taaada_download_dir }}/{{ taaada_release }}/taaada-{{ taaada_release }}-py3-none-any.whl"
+    virtualenv: "{{ taaada_dir }}/{{ taaada_release }}"
+    extra_args: --no-deps
+    umask: "0022"
+  notify: Restart taaada
+
+- name: The installed release is the current one
+  ansible.builtin.file:
+    src: "{{ taaada_dir }}/{{ taaada_release }}"
+    dest: "{{ taaada_dir }}/current"
+    state: link
+    owner: root
+    group: root
+  notify: Restart taaada
+
+- name: Only root can read the settings and secrets on the server
+  ansible.builtin.copy:
+    content: |
+      TELEGRAM_BOT_TOKEN={{ taaada_telegram_token }}
+      TELEGRAM_CHANNEL={{ taaada_channel }}
+      TELEGRAM_OWNER_ID={{ taaada_owner_id }}
+      MASTODON_URL={{ taaada_mastodon_url }}
+      MASTODON_TOKEN={{ taaada_mastodon_token }}
+      BLUESKY_HANDLE={{ taaada_bluesky_handle }}
+      BLUESKY_APP_PASSWORD={{ taaada_bluesky_app_password }}
+      TAAADA_STATE={{ taaada_state_dir }}/state.json
+    dest: "{{ taaada_env_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: taaada_has_secrets | bool
+  notify: Restart taaada
+
+- name: The service and the dry run are set up
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - taaada.service
+    - taaada-dry-run.service
+  notify:
+    - Reload systemd for taaada
+    - Restart taaada
+
+- name: The new units are known before the service starts
+  ansible.builtin.meta: flush_handlers
+
+- name: The service runs when it is switched on and has its secrets
+  ansible.builtin.systemd_service:
+    name: taaada.service
+    enabled: true
+    state: started
+  when: taaada_run | bool
+
+- name: The service is stopped when it is switched off or has no secrets
+  ansible.builtin.systemd_service:
+    name: taaada.service
+    enabled: false
+    state: stopped
+  when: not (taaada_run | bool)
+
+- name: Say that the relay is off without the secrets
+  ansible.builtin.debug:
+    msg: >-
+      The relay is installed but stays off: there is no {{ taaada_secrets_file }} with
+      taaada_telegram_token, taaada_owner_id, taaada_mastodon_token and
+      taaada_bluesky_app_password on this computer (SPEC.md, "taaada").
+  when: not (taaada_has_secrets | bool)
+
+- name: Say that the relay is off because its switch is
+  ansible.builtin.debug:
+    msg: >-
+      The relay is installed but its switch is off (taaada_enabled): it does not run. Try it with
+      systemctl start taaada-dry-run on the server, then switch it on.
+  when: taaada_has_secrets | bool and not (taaada_enabled | bool)

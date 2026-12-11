@@ -54,4 +54,6 @@
     - role: deploy
     - role: hardening
     - role: watch
+    # The machine test runs this role alone, for the runs that only it changes (tests/vm/verify.sh).
+    - { role: taaada, tags: [taaada] }
     - role: audit

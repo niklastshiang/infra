@@ -660,7 +660,7 @@ files, M three to five.
 The relay service of the owner's project Taaada; what it must do is in Taaada's
 `SPEC-rollout.md` (approved by the owner on 2026-12-11), summarised in SPEC.md, `taaada`.
 
-- [ ] **taaada-1: The role** (M): `roles/taaada` as SPEC.md `taaada` says; the release and its
+- [x] **taaada-1: The role** (M): `roles/taaada` as SPEC.md `taaada` says; the release and its
   two sums as role defaults, waiting for Taaada's release 2 (the first with a wheel); the
   secrets from `~/.config/infra/secrets.yml` as `taaada_*` keys, as `watch` reads its own.
   Every file it writes passes the hardening's values from the start (CLAUDE.md).
@@ -668,6 +668,13 @@ The relay service of the owner's project Taaada; what it must do is in Taaada's
     dummy secrets and the switch on, active as `taaada`, writes only `/var/lib/taaada`,
     `/etc/taaada/env` 0600 root; a wrong sum stops the run first; `systemd-analyze security`
     "OK" or better; the CIS scan as green as before; the second run changes nothing.
+  - Done 2026-12-11 by a subagent, reviewed: `scripts/check.sh full` green in 36 min 31 s (second
+    run `changed=0`, CIS, Lynis and ssh-audit green, mutation score 95.4 % as before);
+    `systemd-analyze security` rates `taaada.service` 1.7 OK. With made-up secrets the service
+    polls the real Telegram, is refused and logs "poll failed": that shows it running under
+    every limit. Not tested on the machine: a secrets file others can read (only its assert is
+    tested, as for `watch`). The environment file's values are unquoted: a secret with a space
+    or `#` would need quoting.
 - [ ] **taaada-2: Turning it on** (the owner, on the real server): the secrets, the command,
   `systemctl start taaada-dry-run` and its journal, the switch on, the command again, one real
   post on both networks.
