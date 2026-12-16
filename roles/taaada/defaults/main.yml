@@ -3,10 +3,13 @@
 # Taaada repository's SPEC-rollout.md). One named release is installed; a new release is the
 # three values below and a run of the command, going back the same with the earlier values.
 #
-# Taaada release 2: https://github.com/niklastshiang/taaada/releases/tag/2, with the assets
-# taaada-2-py3-none-any.whl and requirements.txt (sums read on 2026-12-11).
-taaada_release: "2"
-taaada_wheel_sha256: a2d45604c9d59e0428334e8ebbb28dbb3d44e2f44043cb3b35822de9206c8653
+# Taaada release 3: https://github.com/niklastshiang/taaada/releases/tag/3, with the assets
+# taaada-3-py3-none-any.whl and requirements.txt (sums read on 2026-12-16). Release 3 writes
+# version 3 of the state file, which release 2 cannot read (docs/runbook.md, section 12). Release 2
+# was: wheel a2d45604c9d59e0428334e8ebbb28dbb3d44e2f44043cb3b35822de9206c8653, the same
+# requirements.txt sum.
+taaada_release: "3"
+taaada_wheel_sha256: 255c28dbecf46f85687e6b57dd881f1f59a9d587e14720a2b42ac496f11ac18a
 taaada_requirements_sha256: 38a26a61b25387e3b33ab69c6c6a720d3954aa72017b02b2745ed03b4c4df5f3
 taaada_release_url: "https://github.com/niklastshiang/taaada/releases/download/{{ taaada_release }}"
 

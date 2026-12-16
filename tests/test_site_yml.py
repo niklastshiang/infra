@@ -36,10 +36,10 @@ def test_taaada_comes_after_the_watcher_and_before_the_audit():
     assert names.index("watch") < names.index("taaada") < names.index("audit")
 
 
-def test_taaada_is_off_by_default_and_pins_release_2():
+def test_taaada_is_off_by_default_and_pins_release_3():
     defaults = yaml.safe_load(_taaada_file("defaults", "main.yml"))
     assert defaults["taaada_enabled"] is False
-    assert defaults["taaada_release"] == "2"
+    assert defaults["taaada_release"] == "3"
     assert len(defaults["taaada_wheel_sha256"]) == 64
     assert len(defaults["taaada_requirements_sha256"]) == 64
     assert defaults["taaada_channel"] == "@tshia_ng"

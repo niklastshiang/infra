@@ -357,8 +357,12 @@ off.
    ```
 
    They are the token of `@taaada_bot`, your Telegram user id, the Mastodon token of the
-   application "Taaada" and a Bluesky app password. On the server they end up in
-   `/etc/taaada/env`, which only root reads.
+   application "Taaada" and a Bluesky app password. The Mastodon token needs the scope
+   `write:media` besides `write:statuses` (release 3 uploads pictures). Without it Mastodon
+   refuses the upload with a 403, which counts as a refusal for good (SPEC-pictures.md of
+   Taaada, rule 15): the text goes out on Mastodon without the picture, a picture without text
+   is not posted there, and the bot reports it. On the server they end up in `/etc/taaada/env`,
+   which only root reads.
 2. Run the command (step 5) with the switch off, as it is by default.
 3. On the server, see what the relay would post, without posting anything:
 
@@ -374,3 +378,43 @@ off.
 A new release of Taaada is three values in `roles/taaada/defaults/main.yml` (the release and the
 sums of its wheel and `requirements.txt`) and a run of the command. Going back is the same with
 the earlier values.
+
+**Release 3 changes the state file.** The relay's state `/var/lib/taaada/state.json` (the
+service's `StateDirectory=taaada`, mode 0700, owned by `taaada`) gets version 3 on the first start
+of release 3, and release 2 refuses a version-3 file. So update like this:
+
+1. Stop the service and keep a copy of the state that only root can read:
+
+   ```console
+   sudo systemctl stop taaada
+   sudo install -m 0600 -o root -g root /var/lib/taaada/state.json /root/taaada-state-release-2.json
+   ```
+
+2. Run the command (section 5, step 3) and type the admin's password:
+
+   ```console
+   uv run ansible-playbook site.yml
+   ```
+
+   With the switch on and the secrets present, it installs release 3 next to release 2
+   (`/opt/taaada/3`), points `/opt/taaada/current` at it and starts the stopped service. Then
+   check on the server:
+
+   ```console
+   systemctl status taaada
+   /opt/taaada/current/bin/taaada --version
+   sudo journalctl -u taaada --no-pager -n 30
+   ```
+
+   The Mastodon token must have `write:media` besides `write:statuses` (see above).
+
+To go back to release 2, put its three earlier values into the defaults, then:
+
+```console
+sudo systemctl stop taaada
+sudo install -m 0600 -o taaada -g taaada /root/taaada-state-release-2.json /var/lib/taaada/state.json
+```
+
+and run the command (as above). The state file must be owned by `taaada` with mode 0600, and
+the service must be stopped while it is put back. Everything relayed since the copy is missing
+from that state, so a post that came after it may be relayed a second time.

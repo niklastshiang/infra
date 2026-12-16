@@ -383,7 +383,9 @@ is specified in the Taaada repository, `SPEC-rollout.md` (approved by the owner 
   not run. Without the `taaada_*` secrets it stays off whatever the switch says, and the run says
   so, as the watcher does.
 - The watcher's existing check for failed units covers the service.
-- A new release is three values here (the release and two sums) and a run of the command.
+- A new release is three values here (the release and two sums) and a run of the command. From
+  release 3 on the state file has version 3, which release 2 cannot read: going back to release 2
+  needs the copy of the state file made before the update (docs/runbook.md, section 12).
 
 ### Secrets
 
@@ -397,7 +399,8 @@ The repository holds none. V1 has three kinds; `taaada` adds a fourth.
 | Taaada's credentials: the bot token of `@taaada_bot`, the owner's Telegram id, the Mastodon token, the Bluesky app password | `~/.config/infra/secrets.yml` as `taaada_*` keys; on the server in `/etc/taaada/env` (root, 0600), read by systemd |
 
 Nothing needs a backup: the sites come from their repositories, the certificates are issued
-again, and the configuration is this repository. Taaada's state file neither: without it the
+again, and the configuration is this repository. Taaada's state file neither (but the update to
+release 3 is the one time it is copied, by hand, so that release 2 can come back): without it the
 relay starts afresh, and Telegram hands over again what it has not confirmed; a post that
 was half relayed at that moment may appear twice on Mastodon.
 

@@ -175,11 +175,11 @@ eventually() { # eventually <command>…: for up to two minutes
   return 1
 }
 must "the run said that the service stays off without the secrets" grep -q "The relay is installed but stays off: there is no" "$run/first.log"
-must "the release is installed in its own virtual environment" says "/opt/taaada/2" "readlink /opt/taaada/current"
-must "the installed program is the release" as_root "/opt/taaada/current/bin/taaada --version | grep -qw 2"
+must "the release is installed in its own virtual environment" says "/opt/taaada/3" "readlink /opt/taaada/current"
+must "the installed program is the release" as_root "/opt/taaada/current/bin/taaada --version | grep -qw 3"
 must "the system user has no login shell" says "/usr/sbin/nologin" "getent passwd taaada | cut -d: -f7"
 must "the system user has no home" as_root "test ! -e /home/taaada && test ! -e /nonexistent"
-must "the downloads are root's" says "root root" "stat -c '%U %G' /var/cache/taaada/2/requirements.txt"
+must "the downloads are root's" says "root root" "stat -c '%U %G' /var/cache/taaada/3/requirements.txt"
 must "the unit exists and does not run without the secrets" as_root "systemctl cat taaada.service > /dev/null && ! systemctl is-active -q taaada.service && ! systemctl is-enabled -q taaada.service"
 must "there is no environment file without the secrets" as_root "test ! -e /etc/taaada/env"
 must "the dry-run unit exists and cannot be enabled, it is started by hand" as_root "systemctl cat taaada-dry-run.service | grep -q 'relay --dry-run'"
@@ -211,7 +211,7 @@ wrong_sum() { # a wheel whose sum does not match, with every path new: nothing m
 must_not "a wheel with a wrong sum stops the run" wrong_sum
 must "and it is the sum that stops it" grep -qi 'checksum' "$run/taaada-wrong.log"
 must "nothing was installed or written on the way" as_root "test ! -e /opt/taaada-wrong && ! ls /var/cache/taaada-wrong/*/*.whl"
-must "the earlier release still stands" says "/opt/taaada/2" "readlink /opt/taaada/current"
+must "the earlier release still stands" says "/opt/taaada/3" "readlink /opt/taaada/current"
 
 taaada_on() { # the command with the secrets file and the switch on, as the owner would run it
   play -e "taaada_secrets_file=$taaada_secrets" -e taaada_enabled=true "$@"
