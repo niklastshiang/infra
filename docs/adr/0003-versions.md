@@ -74,3 +74,15 @@ every command twice (2026-12-02, 2026-12-11) until the pin followed. The owner, 
 an update of uv must not block. `required-version` is now a minimum (`>=0.13.14`); a newer uv
 on the computer just runs. CI keeps one exact version, so its runs stay reproducible; it is
 raised as before, in a commit of its own.
+
+## Update 2026-12-28: the collection comes from GitHub
+
+galaxy.ansible.com has answered 503 since 2026-12-26, without a date for its return
+(https://forum.ansible.com/t/galaxy-ansible-com-currently-down/47041, read on 2026-12-28). Every
+run of CI and of the outside watcher stopped at the download of `ansible.posix`. The owner, on
+2026-12-28: `requirements.yml` takes the collection from its own repository,
+https://github.com/ansible-collections/ansible.posix, pinned to the commit of the tag 2.2.2. The
+version stays the same. A run no longer needs Galaxy, and the commit pins the content, which the
+version number alone did not. An update changes the commit and the version in its comment.
+ansible-lint runs offline since then (`.ansible-lint`): it used to install the collection again
+on every run, and a git clone inside the pre-commit hook overwrote the index of this repository.
