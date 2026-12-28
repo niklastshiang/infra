@@ -1,6 +1,9 @@
 ---
 # Collections beside ansible-core, pinned (ADR 0003). Install with:
-#   uv run ansible-galaxy collection install -r requirements.yml
+#   uv run --locked ansible-galaxy collection install -r requirements.yml
+# From the project's own repository, so that a run does not need galaxy.ansible.com. The commit
+# is the tag 2.2.2 (read on 2026-12-28): git checks the content against it.
 collections:
-  - name: ansible.posix
-    version: 2.2.2
+  - name: https://github.com/ansible-collections/ansible.posix
+    type: git
+    version: e98d9a0756458be1ac710988498000973889075c # 2.2.2
