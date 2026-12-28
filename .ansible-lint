@@ -4,3 +4,7 @@ profile: production
 exclude_paths:
   - .venv/
   - .ansible/
+# Lint installs nothing: the collection is there already (README, "Build it yourself"). Its
+# download is a git clone, and inside the pre-commit hook that clone would write into this
+# repository's index, because git hands the hook GIT_INDEX_FILE (seen on 2026-12-28).
+offline: true
