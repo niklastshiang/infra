@@ -29,6 +29,7 @@ sites:
       - { from: /now, to: /jetzt/ }
       - { from: /rss.xml, to: /blog/index.xml }
       - { from: /de, to: / }
+      - { from: /blog/post, to: "/projekte/#story", status: 302 }
     error_pages:
       - { path: /en/, page: /en/404.html }
       - { path: /, page: /404.html }

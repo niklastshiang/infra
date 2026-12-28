@@ -116,9 +116,8 @@ sites:
       - { from: /now, to: /jetzt/ }
       - { from: /tools, to: /werkzeuge/ }
       - { from: /book, to: /projekte/ }
-      - { from: /rss.xml, to: /blog/index.xml }
-      - { from: /atom.xml, to: /blog/atom.xml }
       - { from: /de, to: / }
+      - { from: /blog, to: /, status: 302 }   # optional status: 301 (default) or 302
     error_pages:
       - { path: /en/, page: /en/404.html }
       - { path: /, page: /404.html }
@@ -162,7 +161,10 @@ For every site Caddy does the following.
   `hsts: trial` sends `max-age=300`, `hsts: full` sends
   `max-age=63072000; includeSubDomains; preload`. V1 goes online with `trial` and moves to
   `full` in the `golive` module once the owner has confirmed that every subdomain serves HTTPS.
-- **Redirects:** each `from` matches with and without a trailing slash and answers with a 301.
+- **Redirects:** each `from` matches with and without a trailing slash and answers with a 301,
+  or with a 302 when its entry says `status: 302`: for an address that comes back, so that no
+  browser remembers the detour (web-9; the owner, 2026-12-28: tshia.ng hides its blog for now).
+  The role refuses every other status.
 - **Error pages:** a missing path answers with status 404 and the page of the longest matching
   `path`.
 - **Compression:** zstd and gzip for HTML, CSS, SVG, XML and JSON.

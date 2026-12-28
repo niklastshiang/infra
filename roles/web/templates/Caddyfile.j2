@@ -75,8 +75,9 @@ http:// {
 {% endif %}
 {% for redirect in site.redirects | default([]) %}
 {% set from = redirect.from | regex_replace('/$', '') %}
-	redir {{ from }} {{ redirect.to }} 301
-	redir {{ from }}/ {{ redirect.to }} 301
+{% set status = redirect.status | default(301) %}
+	redir {{ from }} {{ redirect.to }} {{ status }}
+	redir {{ from }}/ {{ redirect.to }} {{ status }}
 {% endfor %}
 {% if site.immutable | default([]) %}
 	@immutable path {{ site.immutable | join(' ') }}
