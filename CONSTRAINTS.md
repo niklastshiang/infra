@@ -27,7 +27,7 @@ Checked by `uv run --locked python scripts/floor_guard.py` (diff-based, exit 0 c
 | Tests | All tests pass | `uv run --locked pytest -q` | task, full |
 | Coverage | Line coverage >= 85 % of the Python in `scripts/` | `uv run --locked pytest -q --cov --cov-fail-under=85` | task, full |
 | Mutation | The tests catch >= 95 % of the mutants of the Python in `scripts/` (a failing test or the time limit) | `uv run --locked mutmut run`, then `scripts/mutation_gate.py --min 95` | full |
-| Version | The version is an integer and the same everywhere it appears | a test in the suite | task, full |
+| Version | The version is `<major>.<minor>` (two numbers, no leading zeros, ADR 0013) and the same everywhere it appears | a test in the suite | task, full |
 | Machine | Against a fresh Rocky Linux 10.3 machine (ADR 0009) the command ends without a failure, and a second run changes nothing | `scripts/vm.sh run` | full |
 | CIS | No rule of CIS Level 2 Server fails outside `hardening/exceptions.yml` (six rules, approved on 2026-11-27, and a seventh for Rocky Linux, approved on 2026-11-28) | the command itself (`roles/hardening`), in the machine test | full |
 | Lynis | No warning; hardening index >= 87 (measured on 2026-11-28, must not fall) | the command itself (`roles/audit`), in the machine test | full |
