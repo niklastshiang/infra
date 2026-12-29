@@ -874,6 +874,21 @@ def test_redirects_ask_for_both_forms_of_the_path_over_https_then_http_then_the_
     ]
 
 
+def test_a_redirect_with_a_status_of_its_own_expects_that_status(monkeypatch):
+    site = {"domain": NAME, "redirects": [{"from": "/blog", "to": "/#story", "status": 302}]}
+    scripted(
+        monkeypatch,
+        {
+            https("/blog"): answer(302, location="/#story"),
+            https("/blog/"): answer(301, location="/#story"),
+            http_("/"): answer(301, location="https://site.test/"),
+        },
+    )
+    assert run_check(site_check.check_redirects, site) == [
+        "https://site.test/blog/: status 301 to '/#story', expected 302 to '/#story'",
+    ]
+
+
 def test_redirects_that_are_not_answered_are_named_with_an_empty_target(monkeypatch):
     site = {
         "domain": NAME,

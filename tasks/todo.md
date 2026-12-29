@@ -245,6 +245,19 @@ files, M three to five.
   - Files: `roles/web`, a new role or tasks for Tor, `SPEC.md`, `docs/runbook.md`
   - Size: M · Depends on: web-7
 
+- [ ] **web-9: Temporary redirects for the hidden blog** (the owner, 2026-12-28)
+  - Acceptance: a redirect's entry may say `status: 302`; without it the answer stays 301, and
+    the role refuses every other status. tshia.ng sends `/blog`, `/blog/wie-stickler-entstand`,
+    `/en/blog` and `/en/blog/how-stickler-came-about` on with a 302, with and without a trailing
+    slash, as `docs/redirects.md` of the website says; `/rss.xml` and `/atom.xml` no longer
+    redirect. SPEC.md ("web") first.
+  - Verify: `tests/test_site_check.py`; the machine test's site has a 302 with a fragment.
+  - Files: `SPEC.md`, `roles/web/`, `scripts/site_check.py`, `tests/`,
+    `inventory/group_vars/webservers/sites.yml`
+  - Size: S · Depends on: web-4
+  - Order on the real server: the owner's run of the command from this branch, then the merge
+    here (the outside watcher reads `main`), then the website without the blog (its PR 5).
+
 ## Phase 4: deploy
 
 - [x] **deploy-1: One upload account per site** (2026-11-26; the package is `rsync-rrsync`; a

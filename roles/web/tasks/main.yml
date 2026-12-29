@@ -87,6 +87,16 @@
   loop_control:
     label: "{{ item.domain }}"
 
+# 301 for an address that is gone for good, 302 for one that comes back (SPEC.md, "web").
+- name: Every redirect has a valid status
+  ansible.builtin.assert:
+    that: item.redirects | default([]) | map(attribute='status', default=301) | reject('in', [301, 302]) | list | length == 0
+    quiet: true
+    fail_msg: "{{ item.domain }}: the status of a redirect is 301 (the default) or 302"
+  loop: "{{ sites }}"
+  loop_control:
+    label: "{{ item.domain }}"
+
 # The policy is a file Caddy serves: a change needs no reload. Lines end with CRLF
 # (RFC 8461, section 3.2), also the last one.
 - name: The folder of a site's MTA-STS policy exists

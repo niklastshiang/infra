@@ -10,16 +10,18 @@ nothing the server's configuration says about itself.
         --https-port 8443 --cafile root.crt       # a test machine behind forwarded ports
 
 The file: {"sites": [{"domain": "…", "aliases": ["…"], "headers": {"name": "value"},
-"redirects": [{"from": "/a", "to": "/b/"}], "error_pages": [{"path": "/", "page": "/404.html"}],
+"redirects": [{"from": "/a", "to": "/b/", "status": 302}],
+"error_pages": [{"path": "/", "page": "/404.html"}],
 "immutable": ["/css/*.css"], "short_cache": ["/fonts/*"], "empty": false,
 "mta_sts": {"mode": "testing", "mx": ["*.mail.test"], "max_age": 86400}, "teapot": true,
-"curl": {"/": "/terminal.txt"}}]}. Everything but "domain" may be left out. "empty" says that
-nobody has uploaded the site yet: its start page must then answer 404, and its pages,
-compression, caching and texts for curl are not checked. TLS, the headers, every redirect and
-the teapot are. "teapot" says that /teapot answers 418; without it, /teapot must not. "curl"
-maps a path to the file curl gets there instead of the page, when that file exists, over HTTPS
-and over plain HTTP (where everyone else gets the 301). Requests carry no User-Agent unless a
-check needs one, so the plain HTTP check of every site still expects the 301.
+"curl": {"/": "/terminal.txt"}}]}. Everything but "domain" may be left out; without a "status"
+a redirect is a 301. "empty" says that nobody has uploaded the site yet: its start page must
+then answer 404, and its pages, compression, caching and texts for curl are not checked. TLS,
+the headers, every redirect and the teapot are. "teapot" says that /teapot answers 418; without
+it, /teapot must not. "curl" maps a path to the file curl gets there instead of the page, when
+that file exists, over HTTPS and over plain HTTP (where everyone else gets the 301). Requests
+carry no User-Agent unless a check needs one, so the plain HTTP check of every site still
+expects the 301.
 
 Exit 0 = every site answers as expected, 1 = at least one difference (each is named),
 2 = the check could not run. Standard library only.
@@ -202,14 +204,15 @@ def check_redirects(report: Report, where: Where, site: dict) -> None:
     base = f"https://{name}"
 
     for entry in site.get("redirects", []):
+        status = entry.get("status", 301)
         for path in (entry["from"].rstrip("/"), entry["from"].rstrip("/") + "/"):
             answer = fetch(where, "https", name, path)
             location = answer.headers.get("location", "")
-            ok = answer.status == 301 and location_matches(location, name, entry["to"])
+            ok = answer.status == status and location_matches(location, name, entry["to"])
             report.expect(
                 ok,
                 base + path,
-                f"status {answer.status} to {location!r}, expected 301 to {entry['to']!r}",
+                f"status {answer.status} to {location!r}, expected {status} to {entry['to']!r}",
             )
             check_headers(report, base + path, answer, expected)
 

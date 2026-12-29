@@ -14,9 +14,14 @@ sites:
       - { from: /now, to: /jetzt/ }
       - { from: /tools, to: /werkzeuge/ }
       - { from: /book, to: /projekte/ }
-      - { from: /rss.xml, to: /blog/index.xml }
-      - { from: /atom.xml, to: /blog/atom.xml }
       - { from: /de, to: / }
+      # The website hides its blog for now (its ADR 0011 and docs/redirects.md, 2026-12-28), so
+      # these are 302. When the blog is back: delete the four, and the old feeds point to it
+      # again: /rss.xml to /blog/index.xml, /atom.xml to /blog/atom.xml. Until then both are 404.
+      - { from: /blog, to: /, status: 302 }
+      - { from: /blog/wie-stickler-entstand, to: "/projekte/stickler/#story", status: 302 }
+      - { from: /en/blog, to: /en/, status: 302 }
+      - { from: /en/blog/how-stickler-came-about, to: "/en/projects/stickler/#story", status: 302 }
     error_pages:
       - { path: /en/, page: /en/404.html }
       - { path: /, page: /404.html }
