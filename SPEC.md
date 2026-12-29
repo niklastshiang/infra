@@ -37,7 +37,7 @@ Decided in ADR 0002, 0003 and 0010, checked on 2026-11-26 and 2026-11-28.
 |---|---|
 | Rocky Linux (ADR 0010) | 10.3 |
 | Caddy, from the COPR `@caddy/caddy` | 2.11.9 |
-| ansible-core | 2.22.0 |
+| ansible-core | 2.22.1 |
 | Collection `ansible.posix` | 2.2.2, from its GitHub repository, pinned to the commit (ADR 0003) |
 | ansible-lint | 26.11.1 |
 | Python on the control computer, uv | 3.15, 0.13.14 |

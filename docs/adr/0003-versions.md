@@ -86,3 +86,14 @@ version stays the same. A run no longer needs Galaxy, and the commit pins the co
 version number alone did not. An update changes the commit and the version in its comment.
 ansible-lint runs offline since then (`.ansible-lint`): it used to install the collection again
 on every run, and a git clone inside the pre-commit hook overwrote the index of this repository.
+
+## Update 2026-12-29: ansible-core 2.22.1
+
+ansible-core 2.22.1 was released on 2026-11-30 (https://pypi.org/project/ansible-core/2.22.1/,
+read on 2026-12-29); ansible-lint 26.11.1 is still the newest. Its release notes
+(https://github.com/ansible/ansible/blob/v2.22.1/changelogs/CHANGELOG-v2.22.rst, read the same
+day) name a security fix in `ansible-galaxy collection install` (CVE-2026-130644: the
+collection's name is validated before it is used to build the installation path) and a fix of a
+buffer that was too small in password hashing; nothing else touches what this repository uses.
+It needs Python 3.13 or newer, as before. The pin, `uv.lock`, SPEC.md, CLAUDE.md and the README
+name 2.22.1 now. The two deprecation warnings of `harness-4` are the same with it.

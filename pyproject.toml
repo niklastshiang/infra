@@ -10,7 +10,7 @@ requires-python = ">=3.13,<3.16" # what ansible-core 2.22 supports on the contro
 # Exact versions: the newest stable releases on 2026-11-26 (ADR 0003). An update is its own commit.
 [dependency-groups]
 dev = [
-    "ansible-core==2.22.0",
+    "ansible-core==2.22.1",
     "ansible-lint==26.11.1",
     "hypothesis==6.170.28",
     "mutmut==3.10.0",

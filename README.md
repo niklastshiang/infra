@@ -46,7 +46,7 @@ uv run ansible-playbook site.yml
 
 turns a fresh Rocky Linux 10.3 VPS into that server, and brings an existing one back in line. It
 sets up Caddy 2.11.9 with TLS, the security headers and the redirects, hardens the system, and
-turns on nightly automatic updates. It is written with Ansible (ansible-core 2.22.0).
+turns on nightly automatic updates. It is written with Ansible (ansible-core 2.22.1).
 
 **tshia.ng is online on it** (since 2026-11-29; its source is
 [TSHIA.NG://SITE](https://github.com/niklastshiang/tshia.ng)), with real Let's Encrypt certificates and HSTS
