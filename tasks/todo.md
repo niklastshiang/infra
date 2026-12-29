@@ -678,3 +678,7 @@ The relay service of the owner's project Taaada; what it must do is in Taaada's
 - [ ] **taaada-2: Turning it on** (the owner, on the real server): the secrets, the command,
   `systemctl start taaada-dry-run` and its journal, the switch on, the command again, one real
   post on both networks.
+- [ ] **taaada-3: Tag and wheel version apart** (S): due when Taaada's next release is tagged
+  `v<major>.<minor>` (its ADR 0007). `roles/taaada` must stop using `taaada_release` as both tag
+  (download URL) and wheel version (file name, directories): `roles/taaada/defaults/main.yml`,
+  `roles/taaada/tasks/main.yml`, `tests/test_site_yml.py`, `tests/vm/verify.sh`.
