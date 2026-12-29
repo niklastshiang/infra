@@ -36,7 +36,8 @@ files, M three to five.
     `scripts/check.sh`, `.github/workflows/check.yml`
   - Size: M · Depends on: harness-2
 
-- [ ] **harness-4: The checks without deprecation warnings** (the owner, 2026-12-01)
+- [x] **harness-4: The checks without deprecation warnings** (the owner, 2026-12-01; 2026-12-29: two
+  warnings are left, both name ansible-core's own callbacks)
   - State (2026-12-01): every `ansible-lint` run (ansible-lint 26.11.1, ansible-core 2.22.0)
     warns that the callbacks `oneline` and `tree` are removed in ansible-core 2.23. Nothing in
     this repository uses them: `ansible-playbook` does not warn, and `ansible.cfg` names no
@@ -48,6 +49,13 @@ files, M three to five.
   - Verify: `scripts/check.sh task 2>&1 | grep -c DEPRECATION`
   - Files: `pyproject.toml`, `uv.lock` (the update itself)
   - Size: S · Depends on: the next version update
+  - Result (2026-12-29): the next update was ansible-core 2.22.1 (ADR 0003); ansible-lint
+    26.11.1 is still the newest. `scripts/check.sh task` shows the same two warnings as before,
+    and both name something outside this repository: the callbacks `oneline` and `tree` of
+    ansible-core itself ("This feature will be removed from ansible-core version 2.23",
+    `Origin: <unknown>`). They are printed while ansible-lint loads ansible-core's plugins;
+    nothing here names either callback, and nothing is silenced in `ansible.cfg`. They end
+    with the update to ansible-core 2.23, which removes both; count again then.
 
 ### Checkpoint: harness
 - [x] The machine test is green in CI, or the owner has decided the fallback (2026-12-01: every
