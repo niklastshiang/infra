@@ -253,7 +253,7 @@ files, M three to five.
   - Files: `roles/web`, a new role or tasks for Tor, `SPEC.md`, `docs/runbook.md`
   - Size: M · Depends on: web-7
 
-- [ ] **web-9: Temporary redirects for the hidden blog** (the owner, 2026-12-28)
+- [x] **web-9: Temporary redirects for the hidden blog** (the owner, 2026-12-28)
   - Acceptance: a redirect's entry may say `status: 302`; without it the answer stays 301, and
     the role refuses every other status. tshia.ng sends `/blog`, `/blog/wie-stickler-entstand`,
     `/en/blog` and `/en/blog/how-stickler-came-about` on with a 302, with and without a trailing
@@ -265,6 +265,11 @@ files, M three to five.
   - Size: S · Depends on: web-4
   - Order on the real server: the owner's run of the command from this branch, then the merge
     here (the outside watcher reads `main`), then the website without the blog (its PR 5).
+  - Result (2026-12-29): merged first (PR 1), then the owner's run from `main` (`changed=3`,
+    no failure). The eight paths answer 302 to the targets of the entry, with and without the
+    trailing slash; `/rss.xml` and `/atom.xml` answer 404. The outside watcher, started by hand
+    on `main` (3630554), is green. No scheduled run of the watcher fell between the merge and
+    the owner's run. Left for the owner: the website without the blog (its PR 5).
 
 ## Phase 4: deploy
 
